@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+service-account*.json
+*firebase-adminsdk*.json
