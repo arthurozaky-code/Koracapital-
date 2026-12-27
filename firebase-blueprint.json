@@ -1,0 +1,587 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil investisseur CEMAC avec double portefeuille strict (Dépôt vs Retrait) et suivi Ambassadeur.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "phoneNumber": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[+0-9 ]{6,24}$" },
+        "preferredOperator": { "type": "string", "enum": ["orange", "mtn", "airtel", "moov"] },
+        "referralCode": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "referredByUid": { "type": "string", "maxLength": 128 },
+        "referredByCode": { "type": "string", "maxLength": 24 },
+        "parentSponsorUid": { "type": "string", "maxLength": 128 },
+        "grandParentSponsorUid": { "type": "string", "maxLength": 128 },
+        "balance": { "type": "number" },
+        "depositBalance": { "type": "number" },
+        "withdrawBalance": { "type": "number" },
+        "totalInvested": { "type": "number" },
+        "totalEarned": { "type": "number" },
+        "totalReferralEarned": { "type": "number" },
+        "totalStaffEarned": { "type": "number" },
+        "totalDeposited": { "type": "number" },
+        "totalWithdrawn": { "type": "number" },
+        "investedReferralsCount": { "type": "number" },
+        "isAmbassador": { "type": "boolean" },
+        "isEmployee": { "type": "boolean" },
+        "employeePositionId": { "type": "string", "enum": ["advisor", "team_lead", "supervisor", "director"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "countryCode",
+        "phoneNumber",
+        "preferredOperator",
+        "referralCode",
+        "balance",
+        "totalInvested",
+        "totalEarned",
+        "totalReferralEarned",
+        "totalDeposited",
+        "totalWithdrawn",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DepositRequest": {
+      "title": "DepositRequest",
+      "description": "Demande de dépôt soumise par un membre et validée manuellement par Larson avant crédit du Portefeuille Dépôt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "operator": { "type": "string", "enum": ["orange", "mtn", "airtel", "moov"] },
+        "phoneNumber": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[+0-9 ]{6,24}$" },
+        "amount": { "type": "number" },
+        "targetPlanId": { "type": "string", "enum": ["starter", "essor", "horizon", "elite", "prestige", "souverain"] },
+        "paymentReference": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "proofImageDataUrl": { "type": "string", "maxLength": 450000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "countryCode",
+        "operator",
+        "phoneNumber",
+        "amount",
+        "paymentReference",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralDirectoryEntry": {
+      "title": "ReferralDirectoryEntry",
+      "description": "Annuaire léger pour résoudre le lien de parrainage auto-attaché sans exposer de PII.",
+      "type": "object",
+      "properties": {
+        "referralCode": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "parentSponsorUid": { "type": "string", "maxLength": 128 },
+        "grandParentSponsorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referralCode", "ownerUid", "ownerName", "createdAt"]
+    },
+    "InvestmentContract": {
+      "title": "InvestmentContract",
+      "description": "Contrat d'investissement long terme (90-180 j), verrouillé à 1 souscription par palier et financé uniquement via le Portefeuille Dépôt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "enum": ["starter", "essor", "horizon", "elite", "prestige", "souverain"] },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "sector": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "dailyGain": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "daysCredited": { "type": "number" },
+        "totalReturnExpected": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "lastCreditedAt": { "type": "string", "format": "date-time" },
+        "nextCreditAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "planId",
+        "planName",
+        "sector",
+        "amount",
+        "dailyGain",
+        "durationDays",
+        "daysCredited",
+        "totalReturnExpected",
+        "status",
+        "startedAt",
+        "lastCreditedAt",
+        "nextCreditAt",
+        "updatedAt"
+      ]
+    },
+    "FinancialTransaction": {
+      "title": "FinancialTransaction",
+      "description": "Journal immuable des opérations financières (dépôts approuvés, retraits, gains, souscriptions, parrainage, salaire Ambassadeur).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["deposit", "withdrawal", "daily_gain", "investment", "referral_bonus", "staff_salary"] },
+        "amountGross": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "amountNet": { "type": "number" },
+        "operator": { "type": "string", "maxLength": 32 },
+        "phoneNumber": { "type": "string", "maxLength": 24 },
+        "reference": { "type": "string", "minLength": 6, "maxLength": 48, "pattern": "^[A-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["completed", "pending"] },
+        "description": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "relatedLevel": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "type",
+        "amountGross",
+        "feeAmount",
+        "amountNet",
+        "reference",
+        "status",
+        "description",
+        "createdAt"
+      ]
+    },
+    "ReferralCommission": {
+      "title": "ReferralCommission",
+      "description": "Prime de 50 FCFA créée uniquement lors du premier investissement d'un filleul (non-investis invisibles).",
+      "type": "object",
+      "properties": {
+        "sponsorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "level": { "type": "number" },
+        "ratePercent": { "type": "number" },
+        "investmentAmount": { "type": "number" },
+        "bonusAmount": { "type": "number" },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "claimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sponsorUid",
+        "referredUid",
+        "referredName",
+        "level",
+        "ratePercent",
+        "investmentAmount",
+        "bonusAmount",
+        "planName",
+        "claimed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralMilestone": {
+      "title": "ReferralMilestone",
+      "description": "Prime unique par palier de quota atteint (5 -> 1 000 FCFA, 10 -> 5 000 FCFA, 100 -> 12 000 FCFA + poste Ambassadeur).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "number" },
+        "bonusAmount": { "type": "number" },
+        "unlocksAmbassador": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tier", "bonusAmount", "unlocksAmbassador", "createdAt"]
+    },
+    "StaffGroup": {
+      "title": "StaffGroup",
+      "description": "Branche officielle réservée aux employés (1/4) ou groupe client créé par un employé (max 3/4) soumis à validation de Larson.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "platform": { "type": "string", "enum": ["whatsapp", "telegram", "other"] },
+        "inviteUrl": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "memberCountEstimate": { "type": "number" },
+        "groupType": { "type": "string", "enum": ["official_employee_branch", "client_group"] },
+        "approvalStatus": { "type": "string", "enum": ["pending_admin_approval", "approved", "rejected"] },
+        "assignedGroupNumber": { "type": "string", "maxLength": 32 },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerName", "name", "platform", "inviteUrl", "memberCountEstimate", "createdAt", "updatedAt"]
+    },
+    "StaffPayroll": {
+      "title": "StaffPayroll",
+      "description": "Versement mensuel du salaire employé / ambassadeur (30 000 à 150 000 FCFA) validé exclusivement par Larson.",
+      "type": "object",
+      "properties": {
+        "staffUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "monthKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "amount": { "type": "number" },
+        "positionId": { "type": "string", "enum": ["advisor", "team_lead", "supervisor", "director"] },
+        "positionTitle": { "type": "string", "maxLength": 80 },
+        "proofId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["paid"] },
+        "paidBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffUid", "staffName", "monthKey", "amount", "status", "paidBy", "createdAt"]
+    },
+    "EmployeePosition": {
+      "title": "EmployeePosition",
+      "description": "Configuration des 4 postes progressifs Phase 1 (50 places max) et objectifs IA autorisés par Larson.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["advisor", "team_lead", "supervisor", "director"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "rank": { "type": "number" },
+        "monthlySalaryFcfa": { "type": "number" },
+        "maxSeats": { "type": "number" },
+        "employmentMode": { "type": "string", "enum": ["full_time"] },
+        "capitalTargetFcfa": { "type": "number" },
+        "profitTargetFcfa": { "type": "number" },
+        "minActiveInvestors": { "type": "number" },
+        "aiProposal": { "type": "object" },
+        "authorizedBy": { "type": "string", "maxLength": 160 },
+        "authorizedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "rank", "monthlySalaryFcfa", "maxSeats", "employmentMode", "capitalTargetFcfa", "profitTargetFcfa", "minActiveInvestors", "updatedAt"]
+    },
+    "EmployeeContract": {
+      "title": "EmployeeContract",
+      "description": "Contrat numérique d'un employé KoraCapital Phase 1 (plafond strict 50 actifs).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "positionId": { "type": "string", "enum": ["advisor", "team_lead", "supervisor", "director"] },
+        "positionTitle": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "monthlySalaryFcfa": { "type": "number" },
+        "contractNumber": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "origin": { "type": "string", "enum": ["quota_100", "admin_nomination"] },
+        "status": { "type": "string", "enum": ["pending_approval", "active", "suspended", "ended"] },
+        "fullTimeCommitment": { "type": "boolean" },
+        "termsAccepted": { "type": "boolean" },
+        "termsAcceptedAt": { "type": "string", "format": "date-time" },
+        "capitalTargetFcfa": { "type": "number" },
+        "profitTargetFcfa": { "type": "number" },
+        "minActiveInvestors": { "type": "number" },
+        "currentCapitalFcfa": { "type": "number" },
+        "currentProfitFcfa": { "type": "number" },
+        "approvedBy": { "type": "string", "maxLength": 160 },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "positionId", "positionTitle", "monthlySalaryFcfa", "contractNumber", "origin", "status", "fullTimeCommitment", "termsAccepted", "capitalTargetFcfa", "profitTargetFcfa", "minActiveInvestors", "currentCapitalFcfa", "currentProfitFcfa", "createdAt", "updatedAt"]
+    },
+    "AdminAlert": {
+      "title": "AdminAlert",
+      "description": "Alerte temps réel envoyée à Larson (création de groupe client, candidature ou signature de contrat employé).",
+      "type": "object",
+      "properties": {
+        "alertType": { "type": "string", "enum": ["group_created", "employee_application", "employee_contract_signed"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "urgent"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 4, "maxLength": 400 },
+        "read": { "type": "boolean" },
+        "resolvedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["alertType", "severity", "userId", "userName", "targetId", "title", "message", "read", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Ticket d'assistance client avec suivi de statut et réponse officielle de l'administrateur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["deposit", "withdrawal", "daily_gain", "referral", "account"] },
+        "message": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "answered", "closed"] },
+        "replyText": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "countryCode",
+        "subject",
+        "category",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityProof": {
+      "title": "CommunityProof",
+      "description": "Preuve communautaire de retrait ou d'investissement (responsables et membres), avec pré-analyse IA et modération finale par Larson.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayNameShort": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "operator": { "type": "string", "enum": ["orange", "mtn", "airtel", "moov"] },
+        "maskedPhone": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "proofKind": { "type": "string", "enum": ["withdrawal", "investment"] },
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contractId": { "type": "string", "maxLength": 128 },
+        "planName": { "type": "string", "maxLength": 60 },
+        "reference": { "type": "string", "minLength": 6, "maxLength": 48, "pattern": "^[A-Z0-9_\\-]+$" },
+        "amountNet": { "type": "number" },
+        "imageDataUrl": { "type": "string", "minLength": 64, "maxLength": 450000 },
+        "imageSha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "caption": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "rejected"] },
+        "reportCount": { "type": "number" },
+        "moderationNote": { "type": "string", "maxLength": 300 },
+        "moderatedBy": { "type": "string", "maxLength": 160 },
+        "aiAudit": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayNameShort",
+        "countryCode",
+        "operator",
+        "maskedPhone",
+        "transactionId",
+        "reference",
+        "amountNet",
+        "imageDataUrl",
+        "imageSha256",
+        "status",
+        "reportCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityProofHash": {
+      "title": "CommunityProofHash",
+      "description": "Empreinte SHA-256 anti-doublon empêchant la réutilisation ou le vol de captures.",
+      "type": "object",
+      "properties": {
+        "proofId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["proofId", "userId", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Signalement unique par membre et par capture suspecte dans la Communauté.",
+      "type": "object",
+      "properties": {
+        "proofId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "enum": ["edited_image", "duplicate", "wrong_amount", "privacy_leak", "other"] },
+        "details": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["proofId", "reporterUid", "reason", "status", "createdAt"]
+    },
+    "SecurityEvent": {
+      "title": "SecurityEvent",
+      "description": "Journal silencieux des anomalies anti-triche et anti-fraude visible uniquement par Larson.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userDisplayName": { "type": "string", "maxLength": 80 },
+        "eventType": { "type": "string", "enum": ["duplicate_proof", "velocity_alert", "clock_skew", "ledger_mismatch", "community_report", "invalid_withdrawal"] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "resolved": { "type": "boolean" },
+        "resolutionNote": { "type": "string", "maxLength": 300 },
+        "resolvedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventType", "severity", "summary", "resolved", "createdAt"]
+    },
+    "SasPayPayment": {
+      "title": "SasPayPayment",
+      "description": "Paiement entrant SasPay (Softpay mobile money ou Checkout hébergé), avec Idempotency-Key, montants décimaux charged/netAmount et verrou de crédit unique.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "flowType": { "type": "string", "enum": ["softpay", "checkout"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "amount": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{2})$" },
+        "charged": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{2})$" },
+        "netAmount": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{2})$" },
+        "feeChargeMode": { "type": "string", "enum": ["DEDUCTED", "ADD_ON"] },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 5 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "network": { "type": "string", "maxLength": 64 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "checkoutUrl": { "type": "string", "maxLength": 512 },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCESS", "FAILED", "CANCELLED"] },
+        "credited": { "type": "boolean" },
+        "creditedBy": { "type": "string", "maxLength": 160 },
+        "creditedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paymentId", "flowType", "userId", "idempotencyKey", "amount", "feeChargeMode", "currency", "country", "status", "credited", "createdAt", "updatedAt"]
+    },
+    "SasPayPayout": {
+      "title": "SasPayPayout",
+      "description": "Ordre de retrait SasPay (payout) initialisé par Larson avec Idempotency-Key et vérification IP whitelistée.",
+      "type": "object",
+      "properties": {
+        "payoutId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "withdrawalTxId": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "amount": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{2})$" },
+        "charged": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{2})$" },
+        "netAmount": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]{2})$" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 5 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "method": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "recipientMsisdn": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCESS", "FAILED", "CANCELLED"] },
+        "errorCode": { "type": "string", "maxLength": 80 },
+        "triggeredBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["payoutId", "userId", "idempotencyKey", "amount", "currency", "country", "method", "recipientMsisdn", "status", "triggeredBy", "createdAt", "updatedAt"]
+    },
+    "SasPaySettings": {
+      "title": "SasPaySettings",
+      "description": "Configuration globale SasPay gérée exclusivement par Larson (mode frais, mode retrait, secours manuel).",
+      "type": "object",
+      "properties": {
+        "feeChargeMode": { "type": "string", "enum": ["DEDUCTED", "ADD_ON"] },
+        "payoutMode": { "type": "string", "enum": ["manual_approval", "auto_payout"] },
+        "manualDepositFallback": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["feeChargeMode", "payoutMode", "manualDepositFallback", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privé et double portefeuille (Dépôt / Retrait) de l'investisseur."
+    },
+    "/depositRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DepositRequest" },
+      "description": "File de validation manuelle des dépôts par Larson."
+    },
+    "/referralDirectory/{referralCode}": {
+      "schema": { "$ref": "#/entities/ReferralDirectoryEntry" },
+      "description": "Annuaire code parrainage vers UID sans PII."
+    },
+    "/investments/{investmentId}": {
+      "schema": { "$ref": "#/entities/InvestmentContract" },
+      "description": "Contrats long terme (90-180 j) verrouillés à 1 souscription par palier."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FinancialTransaction" },
+      "description": "Registre immuable des opérations financières."
+    },
+    "/referrals/{referralRecordId}": {
+      "schema": { "$ref": "#/entities/ReferralCommission" },
+      "description": "Primes de parrainage 50 FCFA par filleul investi (non-investis absents)."
+    },
+    "/referralMilestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/ReferralMilestone" },
+      "description": "Primes uniques de quotas (5 / 10 / 100 filleuls investis)."
+    },
+    "/staffGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/StaffGroup" },
+      "description": "Branche officielle employés et groupes clients (max 3/employé) validés par Larson."
+    },
+    "/staffPayroll/{payrollId}": {
+      "schema": { "$ref": "#/entities/StaffPayroll" },
+      "description": "Paie mensuelle employé / ambassadeur (30 000 à 150 000 FCFA) validée par Larson."
+    },
+    "/employeePositions/{positionId}": {
+      "schema": { "$ref": "#/entities/EmployeePosition" },
+      "description": "Postes Phase 1 (50 places max) et objectifs IA validés par Larson."
+    },
+    "/employeeContracts/{contractId}": {
+      "schema": { "$ref": "#/entities/EmployeeContract" },
+      "description": "Contrats d'emploi numériques Phase 1 (id = uid)."
+    },
+    "/adminAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AdminAlert" },
+      "description": "Alertes prioritaires temps réel réservées à Larson."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Tickets d'assistance client CEMAC."
+    },
+    "/communityProofs/{proofId}": {
+      "schema": { "$ref": "#/entities/CommunityProof" },
+      "description": "Captures de retraits et preuves d'investissement (avec pré-analyse IA)."
+    },
+    "/communityProofHashes/{sha256}": {
+      "schema": { "$ref": "#/entities/CommunityProofHash" },
+      "description": "Verrou d'unicité SHA-256 anti-doublon."
+    },
+    "/communityReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CommunityReport" },
+      "description": "Signalements communautaires uniques."
+    },
+    "/securityEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEvent" },
+      "description": "Alertes anti-triche strictement réservées à Larson."
+    },
+    "/saspayPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SasPayPayment" },
+      "description": "Paiements entrants SasPay (Softpay & Checkout) avec verrou anti-double crédit."
+    },
+    "/saspayPayouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/SasPayPayout" },
+      "description": "Ordres de retraits SasPay déclenchés par Larson."
+    },
+    "/saspaySettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SasPaySettings" },
+      "description": "Paramètres globaux SasPay (mode frais, mode retraits, secours manuel)."
+    }
+  }
+}

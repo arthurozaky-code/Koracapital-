@@ -1,0 +1,6 @@
+{
+  "name": "KoraCapital",
+  "description": "Plateforme d'investissement et de gestion de portefeuille CEMAC avec rendements journaliers automatiques en FCFA, Mobile Money et parrainage sur 3 niveaux.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

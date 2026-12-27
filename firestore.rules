@@ -1,0 +1,1180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'zakylarson6@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function numOrZero(data, key) {
+      return key in data ? data[key] : 0;
+    }
+
+    function getWithdrawBal(data) {
+      return 'withdrawBalance' in data ? data.withdrawBalance : data.balance;
+    }
+
+    function isValidCountry(code) {
+      return code in ['CM', 'GA', 'CG', 'TD', 'CF', 'GQ'];
+    }
+
+    function isValidOperator(op) {
+      return op in ['orange', 'mtn', 'airtel', 'moov'];
+    }
+
+    function isValidPlanId(pid) {
+      return pid in ['starter', 'essor', 'horizon', 'elite', 'prestige', 'souverain'];
+    }
+
+    function isValidPositionId(pid) {
+      return pid in ['advisor', 'team_lead', 'supervisor', 'director'];
+    }
+
+    function isAllowedStaffSalary(amount) {
+      return amount in [30000, 60000, 100000, 150000];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'countryCode', 'phoneNumber',
+          'preferredOperator', 'referralCode', 'balance', 'totalInvested',
+          'totalEarned', 'totalReferralEarned', 'totalDeposited', 'totalWithdrawn',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'countryCode', 'phoneNumber',
+          'preferredOperator', 'referralCode', 'referredByUid', 'referredByCode',
+          'parentSponsorUid', 'grandParentSponsorUid', 'balance', 'depositBalance',
+          'withdrawBalance', 'totalInvested', 'totalEarned', 'totalReferralEarned',
+          'totalStaffEarned', 'totalDeposited', 'totalWithdrawn',
+          'investedReferralsCount', 'isAmbassador', 'isEmployee', 'employeePositionId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && isValidCountry(data.countryCode)
+        && data.phoneNumber is string && data.phoneNumber.size() >= 6 && data.phoneNumber.size() <= 24 && data.phoneNumber.matches('^[+0-9 ]{6,24}$')
+        && isValidOperator(data.preferredOperator)
+        && data.referralCode is string && data.referralCode.size() >= 6 && data.referralCode.size() <= 24 && data.referralCode.matches('^[A-Z0-9_\\-]+$')
+        && (!('referredByUid' in data) || (data.referredByUid is string && data.referredByUid.size() <= 128))
+        && (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 24))
+        && (!('parentSponsorUid' in data) || (data.parentSponsorUid is string && data.parentSponsorUid.size() <= 128))
+        && (!('grandParentSponsorUid' in data) || (data.grandParentSponsorUid is string && data.grandParentSponsorUid.size() <= 128))
+        && isNonNegNumber(data.balance) && data.balance <= 100000000
+        && (!('depositBalance' in data) || (isNonNegNumber(data.depositBalance) && data.depositBalance <= 100000000))
+        && (!('withdrawBalance' in data) || (isNonNegNumber(data.withdrawBalance) && data.withdrawBalance <= 100000000))
+        && isNonNegNumber(data.totalInvested) && data.totalInvested <= 100000000
+        && isNonNegNumber(data.totalEarned) && data.totalEarned <= 100000000
+        && isNonNegNumber(data.totalReferralEarned) && data.totalReferralEarned <= 100000000
+        && (!('totalStaffEarned' in data) || (isNonNegNumber(data.totalStaffEarned) && data.totalStaffEarned <= 100000000))
+        && isNonNegNumber(data.totalDeposited) && data.totalDeposited <= 100000000
+        && isNonNegNumber(data.totalWithdrawn) && data.totalWithdrawn <= 100000000
+        && (!('investedReferralsCount' in data) || (data.investedReferralsCount is int && data.investedReferralsCount >= 0 && data.investedReferralsCount <= 1000000))
+        && (!('isAmbassador' in data) || (data.isAmbassador is bool))
+        && (!('isEmployee' in data) || (data.isEmployee is bool))
+        && (!('employeePositionId' in data) || isValidPositionId(data.employeePositionId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDepositRequest(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'countryCode', 'operator', 'phoneNumber',
+          'amount', 'paymentReference', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'countryCode', 'operator', 'phoneNumber',
+          'amount', 'targetPlanId', 'paymentReference', 'proofImageDataUrl',
+          'status', 'adminNote', 'reviewedBy', 'createdAt', 'updatedAt', 'reviewedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 80
+        && isValidCountry(data.countryCode)
+        && isValidOperator(data.operator)
+        && data.phoneNumber is string && data.phoneNumber.size() >= 6 && data.phoneNumber.size() <= 24 && data.phoneNumber.matches('^[+0-9 ]{6,24}$')
+        && (data.amount is int || data.amount is float) && data.amount >= 3500 && data.amount <= 10000000
+        && (!('targetPlanId' in data) || isValidPlanId(data.targetPlanId))
+        && data.paymentReference is string && data.paymentReference.size() >= 4 && data.paymentReference.size() <= 64
+        && (!('proofImageDataUrl' in data) || (data.proofImageDataUrl is string && data.proofImageDataUrl.size() >= 64 && data.proofImageDataUrl.size() <= 450000 && data.proofImageDataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')))
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp);
+    }
+
+    function isValidReferralDirectoryEntry(data, code) {
+      return data.keys().hasAll(['referralCode', 'ownerUid', 'ownerName', 'createdAt'])
+        && data.keys().hasOnly(['referralCode', 'ownerUid', 'ownerName', 'parentSponsorUid', 'grandParentSponsorUid', 'createdAt'])
+        && data.referralCode == code
+        && data.referralCode is string && data.referralCode.size() >= 6 && data.referralCode.size() <= 24 && data.referralCode.matches('^[A-Z0-9_\\-]+$')
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.ownerUid)
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80
+        && (!('parentSponsorUid' in data) || (data.parentSponsorUid is string && data.parentSponsorUid.size() <= 128))
+        && (!('grandParentSponsorUid' in data) || (data.grandParentSponsorUid is string && data.grandParentSponsorUid.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    // Long-term 90 to 180 day plan tuples
+    function isValidInvestmentPlanTuple(data) {
+      return (data.planId == 'starter' && data.amount == 3500 && data.dailyGain == 50 && data.durationDays == 90 && data.totalReturnExpected == 4500)
+        || (data.planId == 'essor' && data.amount == 7500 && data.dailyGain == 100 && data.durationDays == 105 && data.totalReturnExpected == 10500)
+        || (data.planId == 'horizon' && data.amount == 15000 && data.dailyGain == 190 && data.durationDays == 120 && data.totalReturnExpected == 22800)
+        || (data.planId == 'elite' && data.amount == 25000 && data.dailyGain == 300 && data.durationDays == 135 && data.totalReturnExpected == 40500)
+        || (data.planId == 'prestige' && data.amount == 35000 && data.dailyGain == 410 && data.durationDays == 150 && data.totalReturnExpected == 61500)
+        || (data.planId == 'souverain' && data.amount == 50000 && data.dailyGain == 560 && data.durationDays == 180 && data.totalReturnExpected == 100800);
+    }
+
+    function isValidInvestmentShape(data) {
+      return data.keys().hasAll([
+          'userId', 'planId', 'planName', 'sector', 'amount', 'dailyGain',
+          'durationDays', 'daysCredited', 'totalReturnExpected', 'status',
+          'startedAt', 'lastCreditedAt', 'nextCreditAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'planId', 'planName', 'sector', 'amount', 'dailyGain',
+          'durationDays', 'daysCredited', 'totalReturnExpected', 'status',
+          'startedAt', 'lastCreditedAt', 'nextCreditAt', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && isValidPlanId(data.planId)
+        && data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 40
+        && data.sector is string && data.sector.size() >= 2 && data.sector.size() <= 80
+        && data.daysCredited is int && data.daysCredited >= 0 && data.daysCredited <= data.durationDays
+        && data.status in ['active', 'completed']
+        && data.startedAt is timestamp
+        && data.lastCreditedAt is timestamp
+        && data.nextCreditAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'userId', 'type', 'amountGross', 'feeAmount', 'amountNet',
+          'reference', 'status', 'description', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'type', 'amountGross', 'feeAmount', 'amountNet',
+          'operator', 'phoneNumber', 'reference', 'status', 'description',
+          'relatedLevel', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.type in ['deposit', 'withdrawal', 'daily_gain', 'investment', 'referral_bonus', 'staff_salary']
+        && (data.amountGross is int || data.amountGross is float) && data.amountGross > 0 && data.amountGross <= 10000000
+        && isNonNegNumber(data.feeAmount) && data.feeAmount <= data.amountGross
+        && isNonNegNumber(data.amountNet) && data.amountNet <= data.amountGross
+        && data.amountNet == data.amountGross - data.feeAmount
+        && (data.type != 'withdrawal' || (data.amountGross >= 2000 && data.feeAmount * 100 >= data.amountGross * 15 - 50 && data.feeAmount * 100 <= data.amountGross * 15 + 50))
+        && (data.type != 'deposit' || data.amountGross >= 1000)
+        && (data.type != 'staff_salary' || isAllowedStaffSalary(data.amountGross))
+        && (!('operator' in data) || (data.operator is string && data.operator.size() <= 32))
+        && (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 24))
+        && data.reference is string && data.reference.size() >= 6 && data.reference.size() <= 48 && data.reference.matches('^[A-Z0-9_\\-]+$')
+        && data.status in ['completed', 'pending']
+        && data.description is string && data.description.size() >= 3 && data.description.size() <= 200
+        && (!('relatedLevel' in data) || (data.relatedLevel in [1, 2, 3]))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReferralCommission(data) {
+      return data.keys().hasAll([
+          'sponsorUid', 'referredUid', 'referredName', 'level', 'ratePercent',
+          'investmentAmount', 'bonusAmount', 'planName', 'claimed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sponsorUid', 'referredUid', 'referredName', 'level', 'ratePercent',
+          'investmentAmount', 'bonusAmount', 'planName', 'claimed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.sponsorUid)
+        && isValidId(data.referredUid)
+        && data.sponsorUid != data.referredUid
+        && data.referredName is string && data.referredName.size() >= 2 && data.referredName.size() <= 80
+        && data.level == 1
+        && data.ratePercent == 0
+        && data.investmentAmount in [3500, 7500, 15000, 25000, 35000, 50000]
+        && data.bonusAmount == 50
+        && data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 40
+        && data.claimed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferralMilestone(data, milestoneId) {
+      return data.keys().hasAll(['userId', 'tier', 'bonusAmount', 'unlocksAmbassador', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'tier', 'bonusAmount', 'unlocksAmbassador', 'createdAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && (
+          (data.tier == 5 && data.bonusAmount == 1000 && data.unlocksAmbassador == false && milestoneId == data.userId + '_tier_5')
+          || (data.tier == 10 && data.bonusAmount == 5000 && data.unlocksAmbassador == false && milestoneId == data.userId + '_tier_10')
+          || (data.tier == 100 && data.bonusAmount == 12000 && data.unlocksAmbassador == true && milestoneId == data.userId + '_tier_100')
+        )
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffGroup(data) {
+      return data.keys().hasAll(['ownerUid', 'ownerName', 'name', 'platform', 'inviteUrl', 'memberCountEstimate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerUid', 'ownerName', 'name', 'platform', 'inviteUrl', 'memberCountEstimate',
+          'groupType', 'approvalStatus', 'assignedGroupNumber', 'adminNote', 'reviewedBy', 'reviewedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 80
+        && data.platform in ['whatsapp', 'telegram', 'other']
+        && data.inviteUrl is string && data.inviteUrl.size() >= 10 && data.inviteUrl.size() <= 300 && data.inviteUrl.matches('^https://.*$')
+        && data.memberCountEstimate is int && data.memberCountEstimate >= 0 && data.memberCountEstimate <= 1000000
+        && (!('groupType' in data) || data.groupType in ['official_employee_branch', 'client_group'])
+        && (!('approvalStatus' in data) || data.approvalStatus in ['pending_admin_approval', 'approved', 'rejected'])
+        && (!('assignedGroupNumber' in data) || (data.assignedGroupNumber is string && data.assignedGroupNumber.size() <= 32))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffPayroll(data, payrollId) {
+      return data.keys().hasAll(['staffUid', 'staffName', 'monthKey', 'amount', 'status', 'paidBy', 'createdAt'])
+        && data.keys().hasOnly(['staffUid', 'staffName', 'monthKey', 'amount', 'positionId', 'positionTitle', 'proofId', 'status', 'paidBy', 'createdAt'])
+        && isValidId(data.staffUid)
+        && data.staffName is string && data.staffName.size() >= 2 && data.staffName.size() <= 80
+        && data.monthKey is string && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && payrollId == data.staffUid + '_' + data.monthKey
+        && isAllowedStaffSalary(data.amount)
+        && (!('positionId' in data) || isValidPositionId(data.positionId))
+        && (!('positionTitle' in data) || (data.positionTitle is string && data.positionTitle.size() <= 80))
+        && (!('proofId' in data) || (data.proofId is string && data.proofId.size() <= 128))
+        && data.status == 'paid'
+        && data.paidBy is string && data.paidBy.size() >= 5 && data.paidBy.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPositionAiProposal(prop) {
+      return prop is map
+        && prop.keys().hasAll(['capitalTargetFcfa', 'profitTargetFcfa', 'minActiveInvestors', 'rationale', 'suggestedAt'])
+        && isNonNegNumber(prop.capitalTargetFcfa) && prop.capitalTargetFcfa <= 500000000
+        && isNonNegNumber(prop.profitTargetFcfa) && prop.profitTargetFcfa <= 100000000
+        && prop.minActiveInvestors is int && prop.minActiveInvestors >= 1 && prop.minActiveInvestors <= 100000
+        && prop.rationale is string && prop.rationale.size() <= 500
+        && prop.suggestedAt is string && prop.suggestedAt.size() <= 40;
+    }
+
+    function isValidEmployeePosition(data, posId) {
+      return data.keys().hasAll([
+          'id', 'title', 'rank', 'monthlySalaryFcfa', 'maxSeats',
+          'employmentMode', 'capitalTargetFcfa', 'profitTargetFcfa', 'minActiveInvestors', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'rank', 'monthlySalaryFcfa', 'maxSeats',
+          'employmentMode', 'capitalTargetFcfa', 'profitTargetFcfa', 'minActiveInvestors',
+          'aiProposal', 'authorizedBy', 'authorizedAt', 'updatedAt'
+        ])
+        && isValidPositionId(posId)
+        && data.id == posId
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.rank in [1, 2, 3, 4]
+        && isAllowedStaffSalary(data.monthlySalaryFcfa)
+        && data.maxSeats is int && data.maxSeats >= 1 && data.maxSeats <= 50
+        && data.employmentMode == 'full_time'
+        && isNonNegNumber(data.capitalTargetFcfa) && data.capitalTargetFcfa <= 500000000
+        && isNonNegNumber(data.profitTargetFcfa) && data.profitTargetFcfa <= 100000000
+        && data.minActiveInvestors is int && data.minActiveInvestors >= 1 && data.minActiveInvestors <= 100000
+        && (!('aiProposal' in data) || isValidPositionAiProposal(data.aiProposal))
+        && (!('authorizedBy' in data) || (data.authorizedBy is string && data.authorizedBy.size() <= 160))
+        && (!('authorizedAt' in data) || data.authorizedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeContract(data, contractId) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'userEmail', 'positionId', 'positionTitle',
+          'monthlySalaryFcfa', 'contractNumber', 'origin', 'status',
+          'fullTimeCommitment', 'termsAccepted', 'capitalTargetFcfa',
+          'profitTargetFcfa', 'minActiveInvestors', 'currentCapitalFcfa',
+          'currentProfitFcfa', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'positionId', 'positionTitle',
+          'monthlySalaryFcfa', 'contractNumber', 'origin', 'status',
+          'fullTimeCommitment', 'termsAccepted', 'termsAcceptedAt', 'capitalTargetFcfa',
+          'profitTargetFcfa', 'minActiveInvestors', 'currentCapitalFcfa',
+          'currentProfitFcfa', 'approvedBy', 'approvedAt', 'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(contractId)
+        && data.userId == contractId
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 80
+        && data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 160
+        && isValidPositionId(data.positionId)
+        && data.positionTitle is string && data.positionTitle.size() >= 3 && data.positionTitle.size() <= 80
+        && isAllowedStaffSalary(data.monthlySalaryFcfa)
+        && data.contractNumber is string && data.contractNumber.size() >= 4 && data.contractNumber.size() <= 32
+        && data.origin in ['quota_100', 'admin_nomination']
+        && data.status in ['pending_approval', 'active', 'suspended', 'ended']
+        && data.fullTimeCommitment is bool
+        && data.termsAccepted is bool
+        && (!('termsAcceptedAt' in data) || data.termsAcceptedAt is timestamp)
+        && isNonNegNumber(data.capitalTargetFcfa) && data.capitalTargetFcfa <= 500000000
+        && isNonNegNumber(data.profitTargetFcfa) && data.profitTargetFcfa <= 100000000
+        && data.minActiveInvestors is int && data.minActiveInvestors >= 1 && data.minActiveInvestors <= 100000
+        && isNonNegNumber(data.currentCapitalFcfa) && data.currentCapitalFcfa <= 500000000
+        && isNonNegNumber(data.currentProfitFcfa) && data.currentProfitFcfa <= 100000000
+        && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 160))
+        && (!('approvedAt' in data) || data.approvedAt is timestamp)
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAlert(data) {
+      return data.keys().hasAll(['alertType', 'severity', 'userId', 'userName', 'targetId', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly([
+          'alertType', 'severity', 'userId', 'userName', 'targetId', 'title', 'message',
+          'read', 'resolvedBy', 'createdAt', 'resolvedAt'
+        ])
+        && data.alertType in ['group_created', 'employee_application', 'employee_contract_signed']
+        && data.severity in ['info', 'warning', 'urgent']
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 80
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 4 && data.message.size() <= 400
+        && data.read is bool
+        && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 160))
+        && data.createdAt is timestamp
+        && (!('resolvedAt' in data) || data.resolvedAt is timestamp);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'countryCode', 'subject', 'category',
+          'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'countryCode', 'subject', 'category',
+          'message', 'status', 'replyText', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 80
+        && isValidCountry(data.countryCode)
+        && data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120
+        && data.category in ['deposit', 'withdrawal', 'daily_gain', 'referral', 'account']
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 1500
+        && data.status in ['open', 'answered', 'closed']
+        && (!('replyText' in data) || (data.replyText is string && data.replyText.size() <= 1500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiAudit(audit) {
+      return audit is map
+        && audit.keys().hasAll(['verdict', 'confidence', 'extractedAmount', 'extractedReference', 'flags', 'summary', 'checkedAt'])
+        && audit.verdict in ['coherent', 'needs_review', 'suspicious']
+        && (audit.confidence is int || audit.confidence is float) && audit.confidence >= 0 && audit.confidence <= 100
+        && audit.extractedAmount is string && audit.extractedAmount.size() <= 80
+        && audit.extractedReference is string && audit.extractedReference.size() <= 80
+        && audit.flags is list && audit.flags.size() <= 10
+        && audit.summary is string && audit.summary.size() <= 500
+        && audit.checkedAt is string && audit.checkedAt.size() <= 40;
+    }
+
+    function isValidCommunityProof(data) {
+      return data.keys().hasAll([
+          'userId', 'displayNameShort', 'countryCode', 'operator', 'maskedPhone',
+          'transactionId', 'reference', 'amountNet', 'imageDataUrl', 'imageSha256',
+          'status', 'reportCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayNameShort', 'countryCode', 'operator', 'maskedPhone',
+          'proofKind', 'transactionId', 'contractId', 'planName', 'reference',
+          'amountNet', 'imageDataUrl', 'imageSha256', 'caption', 'status',
+          'reportCount', 'moderationNote', 'moderatedBy', 'aiAudit',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.displayNameShort is string && data.displayNameShort.size() >= 2 && data.displayNameShort.size() <= 40
+        && isValidCountry(data.countryCode)
+        && isValidOperator(data.operator)
+        && data.maskedPhone is string && data.maskedPhone.size() >= 4 && data.maskedPhone.size() <= 24
+        && (!('proofKind' in data) || data.proofKind in ['withdrawal', 'investment'])
+        && isValidId(data.transactionId)
+        && (!('contractId' in data) || (data.contractId is string && data.contractId.size() <= 128))
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 60))
+        && data.reference is string && data.reference.size() >= 6 && data.reference.size() <= 48 && data.reference.matches('^[A-Z0-9_\\-]+$')
+        && (data.amountNet is int || data.amountNet is float) && data.amountNet >= 1700 && data.amountNet <= 10000000
+        && data.imageDataUrl is string && data.imageDataUrl.size() >= 64 && data.imageDataUrl.size() <= 450000
+        && data.imageDataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+        && isValidSha256(data.imageSha256)
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 240))
+        && data.status in ['pending_review', 'approved', 'rejected']
+        && data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 10000
+        && (!('moderationNote' in data) || (data.moderationNote is string && data.moderationNote.size() <= 300))
+        && (!('moderatedBy' in data) || (data.moderatedBy is string && data.moderatedBy.size() <= 160))
+        && (!('aiAudit' in data) || isValidAiAudit(data.aiAudit))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityEvent(data) {
+      return data.keys().hasAll(['userId', 'eventType', 'severity', 'summary', 'resolved', 'createdAt'])
+        && data.keys().hasOnly([
+          'userId', 'userDisplayName', 'eventType', 'severity', 'summary',
+          'resolved', 'resolutionNote', 'resolvedBy', 'createdAt', 'resolvedAt'
+        ])
+        && isValidId(data.userId)
+        && (!('userDisplayName' in data) || (data.userDisplayName is string && data.userDisplayName.size() <= 80))
+        && data.eventType in ['duplicate_proof', 'velocity_alert', 'clock_skew', 'ledger_mismatch', 'community_report', 'invalid_withdrawal']
+        && data.severity in ['low', 'medium', 'high']
+        && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 300
+        && data.resolved is bool
+        && (!('resolutionNote' in data) || (data.resolutionNote is string && data.resolutionNote.size() <= 300))
+        && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 160))
+        && data.createdAt is timestamp
+        && (!('resolvedAt' in data) || data.resolvedAt is timestamp);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles & Dual Wallets (Deposit Wallet vs Withdrawal Wallet)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().balance == 0
+        && numOrZero(incoming(), 'depositBalance') == 0
+        && numOrZero(incoming(), 'withdrawBalance') == 0
+        && incoming().totalInvested == 0
+        && incoming().totalEarned == 0
+        && incoming().totalReferralEarned == 0
+        && numOrZero(incoming(), 'totalStaffEarned') == 0
+        && incoming().totalDeposited == 0
+        && incoming().totalWithdrawn == 0
+        && numOrZero(incoming(), 'investedReferralsCount') == 0
+        && (!('isAmbassador' in incoming()) || incoming().isAmbassador == false)
+        && (!('isEmployee' in incoming()) || incoming().isEmployee == false)
+        && !('employeePositionId' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().referralCode == existing().referralCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Owner updates Mobile Money profile settings
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'countryCode', 'phoneNumber', 'preferredOperator', 'updatedAt'])
+          )
+          ||
+          // Action B: Owner dual-wallet update (cannot self-credit depositBalance or totalDeposited or totalStaffEarned!)
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'balance', 'depositBalance', 'withdrawBalance',
+              'totalInvested', 'totalEarned', 'totalReferralEarned',
+              'totalWithdrawn', 'investedReferralsCount', 'isAmbassador', 'updatedAt'
+            ])
+            && incoming().totalDeposited == existing().totalDeposited
+            && numOrZero(incoming(), 'totalStaffEarned') == numOrZero(existing(), 'totalStaffEarned')
+            && numOrZero(incoming(), 'depositBalance') <= numOrZero(existing(), 'depositBalance')
+            && incoming().totalInvested >= existing().totalInvested
+            && incoming().totalEarned >= existing().totalEarned
+            && incoming().totalReferralEarned >= existing().totalReferralEarned
+            && incoming().totalWithdrawn >= existing().totalWithdrawn
+            && numOrZero(incoming(), 'investedReferralsCount') >= numOrZero(existing(), 'investedReferralsCount')
+            && getWithdrawBal(incoming()) <= getWithdrawBal(existing()) + 10000000
+            && (
+              !('isAmbassador' in incoming())
+              || incoming().isAmbassador == ('isAmbassador' in existing() ? existing().isAmbassador : false)
+              || (incoming().isAmbassador == true && numOrZero(incoming(), 'investedReferralsCount') >= 100)
+            )
+            && incoming().balance == getWithdrawBal(incoming())
+          )
+          ||
+          // Action C: Verified Admin Larson approves manual deposit -> credits depositBalance & totalDeposited
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['depositBalance', 'totalDeposited', 'updatedAt'])
+            && numOrZero(incoming(), 'depositBalance') > numOrZero(existing(), 'depositBalance')
+            && incoming().totalDeposited > existing().totalDeposited
+            && (numOrZero(incoming(), 'depositBalance') - numOrZero(existing(), 'depositBalance')) == (incoming().totalDeposited - existing().totalDeposited)
+            && (incoming().totalDeposited - existing().totalDeposited) >= 1000
+            && (incoming().totalDeposited - existing().totalDeposited) <= 10000000
+          )
+          ||
+          // Action D: Verified Admin Larson pays monthly employee / ambassador salary (30k-150k FCFA) -> credits withdrawBalance
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['withdrawBalance', 'balance', 'totalStaffEarned', 'updatedAt'])
+            && isAllowedStaffSalary(numOrZero(incoming(), 'totalStaffEarned') - numOrZero(existing(), 'totalStaffEarned'))
+            && (getWithdrawBal(incoming()) - getWithdrawBal(existing())) == (numOrZero(incoming(), 'totalStaffEarned') - numOrZero(existing(), 'totalStaffEarned'))
+            && incoming().balance == getWithdrawBal(incoming())
+          )
+          ||
+          // Action E: Verified Admin Larson updates Phase 1 employee status / position without altering balances
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isEmployee', 'employeePositionId', 'isAmbassador', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 2. Manual Deposit Requests Queue (Admin Larson approves before crediting Deposit Wallet)
+    match /depositRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidDepositRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && !('reviewedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && existing().status == 'pending'
+        && isValidDepositRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().amount == existing().amount
+        && incoming().operator == existing().operator
+        && incoming().phoneNumber == existing().phoneNumber
+        && incoming().paymentReference == existing().paymentReference
+        && incoming().createdAt == existing().createdAt
+        && incoming().status in ['approved', 'rejected']
+        && incoming().updatedAt == request.time
+        && incoming().reviewedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt', 'reviewedAt'])
+        && (
+          incoming().status != 'approved'
+          || numOrZero(getAfter(/databases/$(database)/documents/users/$(existing().userId)).data, 'depositBalance')
+             >= numOrZero(get(/databases/$(database)/documents/users/$(existing().userId)).data, 'depositBalance') + existing().amount
+        );
+      allow delete: if false;
+    }
+
+    // 3. Referral Code Lookup Directory (No PII, bound to user's own profile)
+    match /referralDirectory/{referralCode} {
+      allow get: if isSignedIn() && referralCode.size() >= 6 && referralCode.size() <= 24 && referralCode.matches('^[A-Z0-9_\\-]+$');
+      allow list: if false;
+      allow create: if referralCode.size() >= 6 && referralCode.size() <= 24 && referralCode.matches('^[A-Z0-9_\\-]+$')
+        && isVerifiedUser()
+        && isValidReferralDirectoryEntry(incoming(), referralCode)
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode == referralCode;
+      allow update, delete: if false;
+    }
+
+    // 4. Long-Term Investment Contracts (1x per plan tier lock via deterministic ID, funded ONLY from depositBalance)
+    match /investments/{investmentId} {
+      allow get: if isValidId(investmentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(investmentId)
+        && isVerifiedUser()
+        && isValidInvestmentShape(incoming())
+        && isValidInvestmentPlanTuple(incoming())
+        && investmentId == request.auth.uid + '_' + incoming().planId
+        && incoming().daysCredited == 0
+        && incoming().status == 'active'
+        && incoming().startedAt == request.time
+        && incoming().lastCreditedAt == request.time
+        && incoming().updatedAt == request.time
+        && numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'depositBalance') >= incoming().amount
+        && numOrZero(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'depositBalance')
+           <= numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'depositBalance') - incoming().amount
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalInvested
+           >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalInvested + incoming().amount;
+      allow update: if isValidId(investmentId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidInvestmentShape(incoming())
+        && incoming().userId == existing().userId
+        && incoming().planId == existing().planId
+        && incoming().planName == existing().planName
+        && incoming().sector == existing().sector
+        && incoming().amount == existing().amount
+        && incoming().dailyGain == existing().dailyGain
+        && incoming().durationDays == existing().durationDays
+        && incoming().totalReturnExpected == existing().totalReturnExpected
+        && incoming().startedAt == existing().startedAt
+        && incoming().daysCredited > existing().daysCredited
+        && incoming().lastCreditedAt <= request.time + duration.value(60, 's')
+        && request.time >= existing().lastCreditedAt + duration.value((incoming().daysCredited - existing().daysCredited) * 86400 - 60, 's')
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['daysCredited', 'status', 'lastCreditedAt', 'nextCreditAt', 'updatedAt'])
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalEarned
+           >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalEarned + ((incoming().daysCredited - existing().daysCredited) * existing().dailyGain);
+      allow delete: if false;
+    }
+
+    // 5. Financial Transactions (Append-only immutable ledger)
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(transactionId)
+        && isVerifiedUser()
+        && isValidTransaction(incoming())
+        && incoming().createdAt == request.time
+        && (
+          // Admin-only deposit credits & monthly ambassador payroll credits
+          (isAdmin() && incoming().type in ['deposit', 'staff_salary'] && incoming().status == 'completed')
+          ||
+          // Owner-only self-ledger entries coupled to dual-wallet counters
+          (
+            incoming().userId == request.auth.uid
+            && incoming().type in ['withdrawal', 'daily_gain', 'investment', 'referral_bonus']
+            && (incoming().type != 'withdrawal' || (
+              getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalWithdrawn
+                >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalWithdrawn + incoming().amountNet
+              && getWithdrawBal(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data) >= 0
+            ))
+            && (incoming().type != 'investment' || (
+              getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalInvested
+                >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalInvested + incoming().amountGross
+            ))
+            && (incoming().type != 'daily_gain' || (
+              getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalEarned
+                >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalEarned + incoming().amountNet
+            ))
+            && (incoming().type != 'referral_bonus' || (
+              getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalReferralEarned
+                >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalReferralEarned + incoming().amountNet
+            ))
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // 6. Referral Commissions (50 FCFA flat per INVESTED referral, deterministic ID prevents duplicates)
+    match /referrals/{referralRecordId} {
+      allow get: if isValidId(referralRecordId) && isSignedIn() && (existing().sponsorUid == request.auth.uid || existing().referredUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().sponsorUid == request.auth.uid || existing().referredUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(referralRecordId)
+        && isVerifiedUser()
+        && isValidReferralCommission(incoming())
+        && incoming().referredUid == request.auth.uid
+        && referralRecordId == incoming().sponsorUid + '_' + request.auth.uid
+        && incoming().claimed == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().sponsorUid))
+        && incoming().sponsorUid == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referredByUid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalInvested
+           >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalInvested + incoming().investmentAmount;
+      allow update: if isValidId(referralRecordId)
+        && isVerifiedUser()
+        && existing().sponsorUid == request.auth.uid
+        && existing().claimed == false
+        && isValidReferralCommission(incoming())
+        && incoming().sponsorUid == existing().sponsorUid
+        && incoming().referredUid == existing().referredUid
+        && incoming().referredName == existing().referredName
+        && incoming().level == existing().level
+        && incoming().ratePercent == existing().ratePercent
+        && incoming().investmentAmount == existing().investmentAmount
+        && incoming().bonusAmount == existing().bonusAmount
+        && incoming().planName == existing().planName
+        && incoming().claimed == true
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'updatedAt'])
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalReferralEarned
+           >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalReferralEarned + existing().bonusAmount
+        && numOrZero(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'investedReferralsCount')
+           >= numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'investedReferralsCount') + 1;
+      allow delete: if false;
+    }
+
+    // 7. One-Time Quota Milestones (5 -> 1 000, 10 -> 5 000, 100 -> 12 000 + Ambassador)
+    match /referralMilestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(milestoneId)
+        && isVerifiedUser()
+        && isValidReferralMilestone(incoming(), milestoneId)
+        && incoming().createdAt == request.time
+        && numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'investedReferralsCount') >= incoming().tier
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalReferralEarned
+           >= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalReferralEarned + incoming().bonusAmount;
+      allow update, delete: if false;
+    }
+
+    // 8. Official Employee Branch & Client Groups (1 official + max 3 client groups/employee, approval by Larson)
+    match /staffGroups/{groupId} {
+      allow get, list: if isSignedIn();
+      allow create: if isValidId(groupId)
+        && isVerifiedUser()
+        && isValidStaffGroup(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().ownerUid == request.auth.uid
+            && (!('groupType' in incoming()) || incoming().groupType == 'client_group')
+            && (!('approvalStatus' in incoming()) || incoming().approvalStatus == 'pending_admin_approval')
+            && !('assignedGroupNumber' in incoming())
+            && !('adminNote' in incoming())
+            && !('reviewedBy' in incoming())
+            && (
+              numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'investedReferralsCount') >= 100
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAmbassador == true
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isEmployee == true
+            )
+          )
+        );
+      allow update: if isValidId(groupId)
+        && isVerifiedUser()
+        && isValidStaffGroup(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && (!('groupType' in existing()) || existing().groupType == 'client_group')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'platform', 'inviteUrl', 'memberCountEstimate', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(groupId) && (
+        isAdmin()
+        || (existing().ownerUid == request.auth.uid && (!('groupType' in existing()) || existing().groupType != 'official_employee_branch'))
+      );
+    }
+
+    // 9. Employee / Ambassador Monthly Salary Ledger (Admin Larson ONLY, deterministic uid_YYYY-MM)
+    match /staffPayroll/{payrollId} {
+      allow get: if isValidId(payrollId) && isSignedIn() && (existing().staffUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().staffUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(payrollId)
+        && isAdmin()
+        && isValidStaffPayroll(incoming(), payrollId)
+        && incoming().createdAt == request.time
+        && numOrZero(getAfter(/databases/$(database)/documents/users/$(incoming().staffUid)).data, 'totalStaffEarned')
+           >= numOrZero(get(/databases/$(database)/documents/users/$(incoming().staffUid)).data, 'totalStaffEarned') + incoming().amount;
+      allow update, delete: if false;
+    }
+
+    // 9b. Phase 1 Employee Positions (4 progressive tiers, targets proposed by AI & authorized by Admin Larson)
+    match /employeePositions/{positionId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin()
+        && isValidEmployeePosition(incoming(), positionId)
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 9c. Phase 1 Employee Contracts (max 50 active, deterministic id = uid)
+    match /employeeContracts/{contractId} {
+      allow get: if isValidId(contractId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(contractId)
+        && isVerifiedUser()
+        && isValidEmployeeContract(incoming(), contractId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().userId == request.auth.uid
+            && incoming().status == 'pending_approval'
+            && incoming().origin == 'quota_100'
+            && incoming().termsAccepted == true
+            && incoming().contractNumber == 'PENDING'
+            && incoming().currentCapitalFcfa == 0
+            && incoming().currentProfitFcfa == 0
+            && !('approvedBy' in incoming())
+            && !('approvedAt' in incoming())
+            && (
+              numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'investedReferralsCount') >= 100
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAmbassador == true
+            )
+          )
+        );
+      allow update: if isValidId(contractId)
+        && isVerifiedUser()
+        && isValidEmployeeContract(incoming(), contractId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['termsAccepted', 'termsAcceptedAt', 'fullTimeCommitment', 'updatedAt'])
+            && incoming().termsAccepted == true
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 9d. Real-Time Admin Alerts (created by employees on group/contract events, strictly Admin read/manage)
+    match /adminAlerts/{alertId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidAdminAlert(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().read == false
+        && !('resolvedBy' in incoming())
+        && !('resolvedAt' in incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(alertId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'resolvedBy', 'resolvedAt'])
+        && incoming().read is bool
+        && (!('resolvedBy' in incoming()) || (incoming().resolvedBy is string && incoming().resolvedBy.size() <= 160))
+        && (!('resolvedAt' in incoming()) || incoming().resolvedAt == request.time);
+      allow delete: if false;
+    }
+
+    // 10. Customer Support Tickets (Owner or verified Admin Larson reply)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidSupportTicket(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidSupportTicket(incoming())
+        && incoming().userId == existing().userId
+        && incoming().userName == existing().userName
+        && incoming().countryCode == existing().countryCode
+        && incoming().subject == existing().subject
+        && incoming().category == existing().category
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().userId == request.auth.uid
+            && existing().status != 'closed'
+            && ((!('replyText' in incoming()) && !('replyText' in existing())) || (('replyText' in incoming()) && ('replyText' in existing()) && incoming().replyText == existing().replyText))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'message', 'updatedAt'])
+          )
+          ||
+          (
+            isAdmin()
+            && incoming().message == existing().message
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'replyText', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 11. Community Proofs (Withdrawals & Investments, SHA-256 deduplicated, optional AI pre-audit)
+    match /communityProofs/{proofId} {
+      allow get: if isValidId(proofId) && isSignedIn() && (existing().status == 'approved' || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'approved' || existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(proofId)
+        && isVerifiedUser()
+        && isValidCommunityProof(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending_review'
+        && incoming().reportCount == 0
+        && !('moderationNote' in incoming())
+        && !('moderatedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            (!('proofKind' in incoming()) || incoming().proofKind == 'withdrawal')
+            && exists(/databases/$(database)/documents/transactions/$(incoming().transactionId))
+            && get(/databases/$(database)/documents/transactions/$(incoming().transactionId)).data.userId == request.auth.uid
+            && get(/databases/$(database)/documents/transactions/$(incoming().transactionId)).data.type == 'withdrawal'
+            && get(/databases/$(database)/documents/transactions/$(incoming().transactionId)).data.reference == incoming().reference
+            && get(/databases/$(database)/documents/transactions/$(incoming().transactionId)).data.amountNet == incoming().amountNet
+          )
+          ||
+          (
+            incoming().proofKind == 'investment'
+            && ('contractId' in incoming())
+            && exists(/databases/$(database)/documents/investments/$(incoming().contractId))
+            && get(/databases/$(database)/documents/investments/$(incoming().contractId)).data.userId == request.auth.uid
+            && get(/databases/$(database)/documents/investments/$(incoming().contractId)).data.amount == incoming().amountNet
+          )
+        )
+        && getAfter(/databases/$(database)/documents/communityProofHashes/$(incoming().imageSha256)).data.proofId == proofId;
+      allow update: if isValidId(proofId)
+        && isVerifiedUser()
+        && (
+          // Admin Larson moderation decision (or saving AI pre-audit)
+          (
+            isAdmin()
+            && isValidCommunityProof(incoming())
+            && incoming().userId == existing().userId
+            && incoming().transactionId == existing().transactionId
+            && incoming().reference == existing().reference
+            && incoming().imageDataUrl == existing().imageDataUrl
+            && incoming().imageSha256 == existing().imageSha256
+            && incoming().amountNet == existing().amountNet
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'moderationNote', 'moderatedBy', 'aiAudit', 'updatedAt'])
+          )
+          ||
+          // Member atomic single report increment coupled to deterministic report doc
+          (
+            existing().status == 'approved'
+            && existing().userId != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt'])
+            && incoming().reportCount == existing().reportCount + 1
+            && incoming().updatedAt == request.time
+            && !exists(/databases/$(database)/documents/communityReports/$(proofId + '_' + request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/communityReports/$(proofId + '_' + request.auth.uid))
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 12. Community Proof SHA-256 Anti-Duplicate Lock
+    match /communityProofHashes/{sha256} {
+      allow get: if isSignedIn() && isValidSha256(sha256);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidSha256(sha256)
+        && incoming().keys().hasAll(['proofId', 'userId', 'createdAt'])
+        && incoming().keys().hasOnly(['proofId', 'userId', 'createdAt'])
+        && incoming().userId == request.auth.uid
+        && isValidId(incoming().proofId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 13. Community Member Reports
+    match /communityReports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isSignedIn() && existing().reporterUid == request.auth.uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll(['proofId', 'reporterUid', 'reason', 'status', 'createdAt'])
+        && incoming().keys().hasOnly(['proofId', 'reporterUid', 'reason', 'details', 'status', 'createdAt'])
+        && isValidId(incoming().proofId)
+        && incoming().reporterUid == request.auth.uid
+        && reportId == incoming().proofId + '_' + request.auth.uid
+        && incoming().reason in ['edited_image', 'duplicate', 'wrong_amount', 'privacy_leak', 'other']
+        && (!('details' in incoming()) || (incoming().details is string && incoming().details.size() <= 400))
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/communityProofs/$(incoming().proofId))
+        && get(/databases/$(database)/documents/communityProofs/$(incoming().proofId)).data.status == 'approved';
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().status in ['open', 'reviewed', 'dismissed'];
+      allow delete: if isAdmin();
+    }
+
+    // 14. Silent Anti-Cheat & Security Anomaly Events (Strictly Admin Larson read/manage)
+    match /securityEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId)
+        && isVerifiedUser()
+        && isValidSecurityEvent(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().resolved == false
+        && !('resolutionNote' in incoming())
+        && !('resolvedBy' in incoming())
+        && !('resolvedAt' in incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'resolutionNote', 'resolvedBy', 'resolvedAt'])
+        && incoming().resolved is bool
+        && (!('resolutionNote' in incoming()) || (incoming().resolutionNote is string && incoming().resolutionNote.size() <= 300))
+        && (!('resolvedBy' in incoming()) || (incoming().resolvedBy is string && incoming().resolvedBy.size() <= 160))
+        && (!('resolvedAt' in incoming()) || incoming().resolvedAt == request.time);
+      allow delete: if false;
+    }
+
+    // 15. SasPay Incoming Payments — strictly Admin Larson read/reconcile; zero user/employee visibility
+    match /saspayPayments/{paymentId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(paymentId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'paymentId', 'flowType', 'userId', 'idempotencyKey', 'amount',
+          'feeChargeMode', 'currency', 'country', 'status', 'credited',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'paymentId', 'flowType', 'userId', 'userName', 'idempotencyKey',
+          'amount', 'charged', 'netAmount', 'feeChargeMode', 'currency',
+          'country', 'network', 'phone', 'checkoutUrl', 'status',
+          'credited', 'creditedBy', 'creditedAt', 'createdAt', 'updatedAt'
+        ])
+        && incoming().paymentId == paymentId
+        && incoming().flowType in ['softpay', 'checkout']
+        && incoming().userId == request.auth.uid
+        && (!('userName' in incoming()) || (incoming().userName is string && incoming().userName.size() <= 80))
+        && incoming().idempotencyKey is string && incoming().idempotencyKey.size() >= 8 && incoming().idempotencyKey.size() <= 128
+        && incoming().amount is string && incoming().amount.matches('^[0-9]+(\\.[0-9]{2})$')
+        && (!('charged' in incoming()) || (incoming().charged is string && incoming().charged.matches('^[0-9]+(\\.[0-9]{2})$')))
+        && (!('netAmount' in incoming()) || (incoming().netAmount is string && incoming().netAmount.matches('^[0-9]+(\\.[0-9]{2})$')))
+        && incoming().feeChargeMode in ['DEDUCTED', 'ADD_ON']
+        && incoming().currency is string && incoming().currency.size() >= 3 && incoming().currency.size() <= 5
+        && incoming().country is string && incoming().country.size() >= 2 && incoming().country.size() <= 4
+        && (!('network' in incoming()) || (incoming().network is string && incoming().network.size() <= 64))
+        && (!('phone' in incoming()) || (incoming().phone is string && incoming().phone.size() <= 24))
+        && (!('checkoutUrl' in incoming()) || (incoming().checkoutUrl is string && incoming().checkoutUrl.size() <= 512))
+        && incoming().status == 'PENDING'
+        && incoming().credited == false
+        && !('creditedBy' in incoming())
+        && !('creditedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paymentId)
+        && (
+          // Owner may sync verified status/amounts from server verify endpoint, NEVER setting credited=true
+          (
+            isVerifiedUser()
+            && existing().userId == request.auth.uid
+            && existing().credited == false
+            && incoming().credited == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'charged', 'netAmount', 'checkoutUrl', 'updatedAt'])
+            && incoming().status in ['PENDING', 'SUCCESS', 'FAILED', 'CANCELLED']
+            && (!('charged' in incoming()) || (incoming().charged is string && incoming().charged.matches('^[0-9]+(\\.[0-9]{2})$')))
+            && (!('netAmount' in incoming()) || (incoming().netAmount is string && incoming().netAmount.matches('^[0-9]+(\\.[0-9]{2})$')))
+            && (!('checkoutUrl' in incoming()) || (incoming().checkoutUrl is string && incoming().checkoutUrl.size() <= 512))
+            && incoming().updatedAt == request.time
+          )
+          ||
+          // Only verified Admin Larson can reconcile & mark credited=true once (anti-double credit)
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'charged', 'netAmount', 'credited', 'creditedBy', 'creditedAt', 'updatedAt'])
+            && incoming().status in ['PENDING', 'SUCCESS', 'FAILED', 'CANCELLED']
+            && (!('charged' in incoming()) || (incoming().charged is string && incoming().charged.matches('^[0-9]+(\\.[0-9]{2})$')))
+            && (!('netAmount' in incoming()) || (incoming().netAmount is string && incoming().netAmount.matches('^[0-9]+(\\.[0-9]{2})$')))
+            && (
+              incoming().credited == existing().credited
+              || (existing().credited == false && incoming().credited == true && incoming().status == 'SUCCESS')
+            )
+            && (!('creditedBy' in incoming()) || (incoming().creditedBy is string && incoming().creditedBy.size() <= 160))
+            && (!('creditedAt' in incoming()) || incoming().creditedAt == request.time)
+            && incoming().updatedAt == request.time
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 16. SasPay Outgoing Payouts — strictly Admin Larson only
+    match /saspayPayouts/{payoutId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(payoutId)
+        && isAdmin()
+        && incoming().keys().hasAll([
+          'payoutId', 'userId', 'idempotencyKey', 'amount', 'currency',
+          'country', 'method', 'recipientMsisdn', 'status', 'triggeredBy',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'payoutId', 'userId', 'userName', 'withdrawalTxId', 'idempotencyKey',
+          'amount', 'charged', 'netAmount', 'currency', 'country', 'method',
+          'recipientMsisdn', 'status', 'errorCode', 'triggeredBy',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().payoutId == payoutId
+        && isValidId(incoming().userId)
+        && incoming().idempotencyKey is string && incoming().idempotencyKey.size() >= 8 && incoming().idempotencyKey.size() <= 128
+        && incoming().amount is string && incoming().amount.matches('^[0-9]+(\\.[0-9]{2})$')
+        && (!('charged' in incoming()) || (incoming().charged is string && incoming().charged.matches('^[0-9]+(\\.[0-9]{2})$')))
+        && (!('netAmount' in incoming()) || (incoming().netAmount is string && incoming().netAmount.matches('^[0-9]+(\\.[0-9]{2})$')))
+        && incoming().currency is string && incoming().currency.size() >= 3 && incoming().currency.size() <= 5
+        && incoming().country is string && incoming().country.size() >= 2 && incoming().country.size() <= 4
+        && incoming().method is string && incoming().method.size() >= 2 && incoming().method.size() <= 64
+        && incoming().recipientMsisdn is string && incoming().recipientMsisdn.size() >= 6 && incoming().recipientMsisdn.size() <= 24
+        && incoming().status in ['PENDING', 'SUCCESS', 'FAILED', 'CANCELLED']
+        && (!('errorCode' in incoming()) || (incoming().errorCode is string && incoming().errorCode.size() <= 80))
+        && incoming().triggeredBy is string && incoming().triggeredBy.size() <= 160
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(payoutId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'charged', 'netAmount', 'errorCode', 'updatedAt'])
+        && incoming().status in ['PENDING', 'SUCCESS', 'FAILED', 'CANCELLED']
+        && (!('errorCode' in incoming()) || (incoming().errorCode is string && incoming().errorCode.size() <= 80))
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 17. SasPay Gateway Settings — strictly Admin Larson read/write (hidden from all users & employees)
+    match /saspaySettings/{settingId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin()
+        && settingId == 'global'
+        && incoming().keys().hasAll(['feeChargeMode', 'payoutMode', 'manualDepositFallback', 'updatedAt'])
+        && incoming().keys().hasOnly(['feeChargeMode', 'payoutMode', 'manualDepositFallback', 'updatedBy', 'updatedAt'])
+        && incoming().feeChargeMode in ['DEDUCTED', 'ADD_ON']
+        && incoming().payoutMode in ['manual_approval', 'auto_payout']
+        && incoming().manualDepositFallback is bool
+        && (!('updatedBy' in incoming()) || (incoming().updatedBy is string && incoming().updatedBy.size() <= 160))
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
