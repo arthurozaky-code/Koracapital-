@@ -107,19 +107,19 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
   if (!isUnlocked) {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl bg-gradient-to-br from-[#2B200B] via-[#131726] to-[#0B152A] border border-[#E6B949]/35 p-6 lg:p-8 space-y-5">
+        <div className="rounded-2xl bg-gradient-to-br from-[#EFF6FF] via-[#F8FAFC] to-[#FFFFFF] border border-[#BFDBFE] p-6 lg:p-8 space-y-5">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#E6B949]/15 border border-[#E6B949]/35 flex items-center justify-center text-[#E6B949] shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#1E40AF] shrink-0">
               <Lock className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#E6B949]">
+              <p className="text-xs font-semibold text-[#1E40AF]">
                 Espace Responsable / Ambassadeur KoraCapital
               </p>
-              <h2 className="text-xl font-extrabold text-white tracking-tight">
+              <h2 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
                 Débloquez un poste rémunéré à {formatFCFA(AMBASSADOR_MONTHLY_SALARY_FCFA)} / mois
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#475569] max-w-2xl leading-relaxed">
                 Atteignez {AMBASSADOR_UNLOCK_QUOTA} filleuls ayant effectué un investissement confirmé pour obtenir la prime de 12 000 FCFA, créer vos groupes WhatsApp/Telegram officiels et percevoir une rémunération mensuelle suivie par l’administration et la pré-analyse IA.
               </p>
             </div>
@@ -127,35 +127,35 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
 
           <div className="space-y-2 max-w-xl">
             <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="text-slate-300">Progression vers le statut Responsable</span>
-              <span className="font-mono tabular-nums text-[#E6B949]">
+              <span className="text-[#475569]">Progression vers le statut Responsable</span>
+              <span className="font-mono tabular-nums text-[#1E40AF]">
                 {investedCount} / {AMBASSADOR_UNLOCK_QUOTA} filleuls investis ({progressPct} %)
               </span>
             </div>
-            <div className="h-3 rounded-full bg-black/50 border border-white/10 overflow-hidden">
+            <div className="h-3 rounded-full bg-[#E2E8F0] border border-[#CBD5E1] overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] rounded-full transition-all duration-300"
+                className="h-full bg-[#1E40AF] rounded-full transition-all duration-300"
                 style={{ width: `${Math.max(2, progressPct)}%` }}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            <div className="rounded-xl bg-[#070E1F] border border-white/10 p-4 space-y-1">
-              <span className="text-xs font-bold text-white">1. Atteindre 100 filleuls</span>
-              <p className="text-[11px] text-slate-400">
+            <div className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-4 space-y-1">
+              <span className="text-xs font-bold text-[#0F172A]">1. Atteindre 100 filleuls</span>
+              <p className="text-[11px] text-[#64748B]">
                 Seuls les filleuls ayant activé au moins un placement sont comptabilisés.
               </p>
             </div>
-            <div className="rounded-xl bg-[#070E1F] border border-white/10 p-4 space-y-1">
-              <span className="text-xs font-bold text-white">2. Investissement personnel actif</span>
-              <p className="text-[11px] text-slate-400">
+            <div className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-4 space-y-1">
+              <span className="text-xs font-bold text-[#0F172A]">2. Investissement personnel actif</span>
+              <p className="text-[11px] text-[#64748B]">
                 Tout membre du staff doit détenir un contrat actif sur KoraCapital.
               </p>
             </div>
-            <div className="rounded-xl bg-[#070E1F] border border-white/10 p-4 space-y-1">
-              <span className="text-xs font-bold text-white">3. Preuve d’investissement vérifiée</span>
-              <p className="text-[11px] text-slate-400">
+            <div className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-4 space-y-1">
+              <span className="text-xs font-bold text-[#0F172A]">3. Preuve d’investissement vérifiée</span>
+              <p className="text-[11px] text-[#64748B]">
                 Publiez votre capture dans la Communauté (pré-analyse IA + validation finale par Larson).
               </p>
             </div>
@@ -164,7 +164,7 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
           <button
             type="button"
             onClick={onGoToReferrals}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] text-xs font-bold hover:brightness-105 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E40AF] text-white text-xs font-bold hover:brightness-105 cursor-pointer"
           >
             <Users className="w-4 h-4" />
             <span>Inviter mes partenaires via WhatsApp</span>
@@ -177,21 +177,21 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Status Card */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#2B200B] via-[#17161B] to-[#0B152A] border border-[#E6B949]/40 p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-br from-[#EFF6FF] via-[#F8FAFC] to-[#FFFFFF] border border-[#BFDBFE] p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#E6B949]/20 border border-[#E6B949]/40 flex items-center justify-center text-[#E6B949] shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center text-[#1E40AF] shrink-0">
             <Award className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-[#E6B949]">
+            <p className="text-xs font-semibold text-[#1E40AF]">
               Statut Responsable / Ambassadeur actif
             </p>
-            <h2 className="text-xl font-extrabold text-white tracking-tight">
+            <h2 className="text-xl font-extrabold text-[#0F172A] tracking-tight">
               Espace Staff &amp; Groupes Officiels
             </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-[#475569] mt-0.5">
               Rémunération mensuelle :{' '}
-              <strong className="font-mono text-[#E6B949]">
+              <strong className="font-mono text-[#1E40AF]">
                 {formatFCFA(AMBASSADOR_MONTHLY_SALARY_FCFA)}
               </strong>{' '}
               versée dans le Portefeuille Retrait après validation de votre preuve d’investissement.
@@ -199,10 +199,10 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
           </div>
         </div>
         <div className="text-right">
-          <span className="text-[11px] text-slate-400 block">Mois en cours ({currentMonthKey})</span>
+          <span className="text-[11px] text-[#64748B] block">Mois en cours ({currentMonthKey})</span>
           <span
             className={`text-sm font-bold ${
-              paidThisMonth ? 'text-emerald-400' : 'text-amber-300'
+              paidThisMonth ? 'text-emerald-700' : 'text-amber-800'
             }`}
           >
             {paidThisMonth ? 'Salaire versé' : 'En attente de validation admin'}
@@ -212,56 +212,56 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
 
       {/* Compliance Checklist for Monthly Salary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-5 space-y-2">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-white">Quota filleuls</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs font-bold text-[#0F172A]">Quota filleuls</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
           </div>
-          <p className="text-lg font-extrabold font-mono text-white tabular-nums">
+          <p className="text-lg font-extrabold font-mono text-[#0F172A] tabular-nums">
             {investedCount} / {AMBASSADOR_UNLOCK_QUOTA}
           </p>
-          <p className="text-[11px] text-slate-400">Filleuls ayant investi</p>
+          <p className="text-[11px] text-[#64748B]">Filleuls ayant investi</p>
         </div>
 
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-5 space-y-2">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-white">Contrat personnel actif</span>
+            <span className="text-xs font-bold text-[#0F172A]">Contrat personnel actif</span>
             {hasActiveInvestment ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-700" />
             ) : (
-              <Clock className="w-4 h-4 text-amber-300" />
+              <Clock className="w-4 h-4 text-amber-800" />
             )}
           </div>
-          <p className={`text-sm font-bold ${hasActiveInvestment ? 'text-emerald-400' : 'text-amber-300'}`}>
+          <p className={`text-sm font-bold ${hasActiveInvestment ? 'text-emerald-700' : 'text-amber-800'}`}>
             {hasActiveInvestment ? 'Conforme (contrat en cours)' : 'Contrat actif requis'}
           </p>
           {!hasActiveInvestment && (
             <button
               type="button"
               onClick={onGoToInvestments}
-              className="text-[11px] font-semibold text-[#E6B949] hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-[#1E40AF] hover:underline cursor-pointer"
             >
               Souscrire à un palier
             </button>
           )}
         </div>
 
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-5 space-y-2">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-white">Preuve d’investissement</span>
+            <span className="text-xs font-bold text-[#0F172A]">Preuve d’investissement</span>
             {approvedProofCount > 0 ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-700" />
             ) : (
-              <Clock className="w-4 h-4 text-amber-300" />
+              <Clock className="w-4 h-4 text-amber-800" />
             )}
           </div>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#475569]">
             {approvedProofCount} approuvée(s) · {pendingProofCount} en revue
           </p>
           <button
             type="button"
             onClick={onGoToCommunitySubmitInvestment}
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#E6B949] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1E40AF] hover:underline cursor-pointer"
           >
             <ImagePlus className="w-3.5 h-3.5" />
             <span>Publier une preuve d’investissement</span>
@@ -271,19 +271,19 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
 
       {/* Groups Management + Payroll History */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-7 bg-[#0B152A] border border-white/10 rounded-2xl p-6 space-y-5">
+        <div className="xl:col-span-7 bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-6 space-y-5">
           <div>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-base font-bold text-[#0F172A]">
               Mes groupes communautaires ({staffGroups.length})
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Enregistrez vos liens officiels WhatsApp, Telegram ou autres pour encadrer votre équipe.
             </p>
           </div>
 
-          <form onSubmit={(e) => void handleCreateGroup(e)} className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-[#070E1F] border border-white/10">
+          <form onSubmit={(e) => void handleCreateGroup(e)} className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0]">
             <div className="space-y-1">
-              <label htmlFor="grp-name" className="text-[11px] font-medium text-slate-300 block">
+              <label htmlFor="grp-name" className="text-[11px] font-medium text-[#475569] block">
                 Nom du groupe
               </label>
               <input
@@ -295,19 +295,19 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder="Ex. KoraCapital Douala VIP"
-                className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E6B949]"
+                className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="grp-platform" className="text-[11px] font-medium text-slate-300 block">
+              <label htmlFor="grp-platform" className="text-[11px] font-medium text-[#475569] block">
                 Plateforme
               </label>
               <select
                 id="grp-platform"
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as 'whatsapp' | 'telegram' | 'other')}
-                className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E6B949]"
+                className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
               >
                 <option value="whatsapp">WhatsApp</option>
                 <option value="telegram">Telegram</option>
@@ -316,7 +316,7 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
             </div>
 
             <div className="space-y-1 sm:col-span-2">
-              <label htmlFor="grp-url" className="text-[11px] font-medium text-slate-300 block">
+              <label htmlFor="grp-url" className="text-[11px] font-medium text-[#475569] block">
                 Lien d’invitation (https://)
               </label>
               <input
@@ -327,12 +327,12 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
                 value={inviteUrl}
                 onChange={(e) => setInviteUrl(e.target.value)}
                 placeholder="https://chat.whatsapp.com/..."
-                className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E6B949]"
+                className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="grp-count" className="text-[11px] font-medium text-slate-300 block">
+              <label htmlFor="grp-count" className="text-[11px] font-medium text-[#475569] block">
                 Membres estimés
               </label>
               <input
@@ -342,7 +342,7 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
                 max={1000000}
                 value={memberEstimate}
                 onChange={(e) => setMemberEstimate(e.target.value)}
-                className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E6B949]"
+                className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
               />
             </div>
 
@@ -350,7 +350,7 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
               <button
                 type="submit"
                 disabled={savingGroup}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-lg bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-lg bg-[#1E40AF] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{savingGroup ? 'Ajout...' : 'Ajouter le groupe'}</span>
@@ -359,21 +359,21 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
           </form>
 
           {staffGroups.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">
+            <p className="text-xs text-[#64748B] py-4 text-center">
               Aucun groupe enregistré pour le moment.
             </p>
           ) : (
-            <div className="divide-y divide-white/10">
+            <div className="divide-y divide-[#E2E8F0]">
               {staffGroups.map((g) => (
                 <div key={g.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <p className="font-bold text-white truncate">
+                    <p className="font-bold text-[#0F172A] truncate">
                       {g.name}{' '}
-                      <span className="text-[11px] font-normal text-slate-400 uppercase">
+                      <span className="text-[11px] font-normal text-[#64748B] uppercase">
                         · {g.platform}
                       </span>
                     </p>
-                    <p className="text-[11px] text-slate-400 truncate font-mono mt-0.5">
+                    <p className="text-[11px] text-[#64748B] truncate font-mono mt-0.5">
                       {g.memberCountEstimate} membres · {g.inviteUrl}
                     </p>
                   </div>
@@ -382,7 +382,7 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
                       href={g.inviteUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2 rounded-lg border border-white/15 text-[#E6B949] hover:bg-white/5"
+                      className="p-2 rounded-lg border border-[#E2E8F0] text-[#1E40AF] hover:bg-[#F8FAFC]"
                       aria-label="Ouvrir le groupe"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -391,7 +391,7 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
                       type="button"
                       disabled={deletingId === g.id}
                       onClick={() => void handleDeleteGroup(g.id)}
-                      className="p-2 rounded-lg border border-white/15 text-rose-300 hover:bg-rose-500/15 cursor-pointer disabled:opacity-50"
+                      className="p-2 rounded-lg border border-[#E2E8F0] text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
                       aria-label="Supprimer le groupe"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -403,25 +403,25 @@ export const AmbassadorSection: React.FC<AmbassadorSectionProps> = ({
           )}
         </div>
 
-        <div className="xl:col-span-5 bg-[#0B152A] border border-white/10 rounded-2xl p-6 space-y-4">
-          <h3 className="text-base font-bold text-white">
+        <div className="xl:col-span-5 bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
+          <h3 className="text-base font-bold text-[#0F172A]">
             Historique de paie Ambassadeur
           </h3>
           {staffPayroll.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">
+            <p className="text-xs text-[#64748B] py-6 text-center">
               Aucun versement mensuel enregistré pour le moment. Après vérification de votre preuve d’investissement, Larson valide le versement de {formatFCFA(AMBASSADOR_MONTHLY_SALARY_FCFA)}.
             </p>
           ) : (
-            <div className="divide-y divide-white/10 text-xs">
+            <div className="divide-y divide-[#E2E8F0] text-xs">
               {staffPayroll.map((pay) => (
                 <div key={pay.id} className="py-3 flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-white">Mois {pay.monthKey}</p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="font-semibold text-[#0F172A]">Mois {pay.monthKey}</p>
+                    <p className="text-[11px] text-[#64748B]">
                       Versé dans le Portefeuille Retrait
                     </p>
                   </div>
-                  <span className="font-mono font-bold text-emerald-400 tabular-nums">
+                  <span className="font-mono font-bold text-emerald-700 tabular-nums">
                     +{formatFCFA(pay.amount)}
                   </span>
                 </div>

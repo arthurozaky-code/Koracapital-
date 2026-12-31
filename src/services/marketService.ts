@@ -6,6 +6,8 @@ export interface MarketQuotesResponse {
   source: string;
 }
 
+export type MarketRangeKey = '15m' | '1d' | '5d' | '1mo' | '6mo' | '1y';
+
 export interface MarketCandlesResponse {
   symbol: string;
   name: string;
@@ -20,6 +22,10 @@ export interface MarketCandlesResponse {
   candles: MarketCandle[];
   fetchedAt: number;
   source: string;
+  fallbackUsed?: boolean;
+  fallbackReason?: string;
+  sessionDate?: string;
+  isStale?: boolean;
 }
 
 export async function fetchMarketQuotes(): Promise<MarketQuotesResponse> {
@@ -35,7 +41,7 @@ export async function fetchMarketQuotes(): Promise<MarketQuotesResponse> {
 
 export async function fetchMarketCandles(
   symbol: string,
-  range: '1d' | '5d' | '1mo' | '6mo' | '1y'
+  range: MarketRangeKey
 ): Promise<MarketCandlesResponse> {
   const params = new URLSearchParams({ symbol, range });
   const res = await fetch(`/api/market/candles?${params.toString()}`, {

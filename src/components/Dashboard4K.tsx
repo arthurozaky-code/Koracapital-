@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { X } from 'lucide-react';
 import {
+  buildReferralUrl,
   formatFCFA,
   MIN_DEPOSIT_FCFA,
   MIN_WITHDRAWAL_FCFA,
@@ -40,6 +41,7 @@ import {
   InvestmentPlan,
   MobileOperatorId,
   PlanId,
+  PlatformHoliday,
   ReferralCommission,
   ReferralMilestoneClaim,
   StaffGroup,
@@ -49,17 +51,12 @@ import {
   TransactionType,
   UserProfile,
 } from '../types/kora';
-import { AmbassadorSection } from './dashboard/AmbassadorSection';
-import { AssistantAISection } from './dashboard/AssistantAISection';
-import { EmployeeWorkspaceSection } from './dashboard/EmployeeWorkspaceSection';
-import { MobileAppSection } from './dashboard/MobileAppSection';
-import { CommunitySection } from './dashboard/CommunitySection';
 import { DashboardHeader } from './dashboard/DashboardHeader';
 import { DashboardSidebar } from './dashboard/DashboardSidebar';
-import { DocumentsSection } from './dashboard/DocumentsSection';
 import { InvestmentsSection } from './dashboard/InvestmentsSection';
-import { LiveMarketSection } from './dashboard/LiveMarketSection';
 import { OverviewSection } from './dashboard/OverviewSection';
+import { LiveProofBanderole } from './LiveProofBanderole';
+import { usePublicProofs } from '../hooks/usePublicProofs';
 import {
   HistorySection,
   ReferralsSection,
@@ -67,6 +64,44 @@ import {
   SupportSection,
 } from './dashboard/ReferralsHistorySection';
 import { WalletSection } from './dashboard/WalletSection';
+
+const AmbassadorSection = lazy(() =>
+  import('./dashboard/AmbassadorSection').then((m) => ({ default: m.AmbassadorSection }))
+);
+const AssistantAISection = lazy(() =>
+  import('./dashboard/AssistantAISection').then((m) => ({ default: m.AssistantAISection }))
+);
+const CommunitySection = lazy(() =>
+  import('./dashboard/CommunitySection').then((m) => ({ default: m.CommunitySection }))
+);
+const DocumentsSection = lazy(() =>
+  import('./dashboard/DocumentsSection').then((m) => ({ default: m.DocumentsSection }))
+);
+const EmployeeWorkspaceSection = lazy(() =>
+  import('./dashboard/EmployeeWorkspaceSection').then((m) => ({
+    default: m.EmployeeWorkspaceSection,
+  }))
+);
+const LiveMarketSection = lazy(() =>
+  import('./dashboard/LiveMarketSection').then((m) => ({ default: m.LiveMarketSection }))
+);
+const MobileAppSection = lazy(() =>
+  import('./dashboard/MobileAppSection').then((m) => ({ default: m.MobileAppSection }))
+);
+const NewsSection = lazy(() =>
+  import('./dashboard/NewsSection').then((m) => ({ default: m.NewsSection }))
+);
+const TradingDashboard = lazy(() =>
+  import('./dashboard/TradingDashboard').then((m) => ({ default: m.TradingDashboard }))
+);
+
+function SectionLoadingCard() {
+  return (
+    <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-8 text-center text-xs text-[#64748B]">
+      Chargement de la section…
+    </div>
+  );
+}
 
 interface Dashboard4KProps {
   profile: UserProfile;
@@ -85,6 +120,8 @@ interface Dashboard4KProps {
   saspaySettings: SasPaySettings;
   saspayPayments: SasPayPaymentRecord[];
   tickets: SupportTicket[];
+  customHolidays?: PlatformHoliday[];
+  initialTab?: DashboardTab;
   loadingData: boolean;
   userPhotoUrl?: string | null;
   emailVerified?: boolean;
@@ -103,6 +140,22 @@ const TX_LABELS: Record<TransactionType, string> = {
   staff_salary: 'Salaire Ambassadeur',
 };
 
+const ORDINARY_ALLOWED_TABS = new Set<DashboardTab>([
+  'overview',
+  'news',
+  'portfolio',
+  'investments',
+  'wallet',
+  'market',
+  'trading',
+  'history',
+  'community',
+  'referrals',
+  'assistant',
+  'mobile_app',
+  'settings',
+]);
+
 export const Dashboard4K: React.FC<Dashboard4KProps> = ({
   profile,
   contracts,
@@ -120,6 +173,8 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
   saspaySettings,
   saspayPayments,
   tickets,
+  customHolidays = [],
+  initialTab = 'overview',
   loadingData,
   userPhotoUrl = null,
   emailVerified = true,
@@ -129,15 +184,18 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
   onSignOut,
 }) => {
   const isActiveEmployee = myEmployeeContract?.status === 'active';
-  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  // Admin Console and Client Space are strictly separated: Admin sees ordinary Stagiaire dashboard unless holding an active employee contract.
+  const canAccessEmployeeTools = isActiveEmployee;
+  const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
+  const [tradingSymbol, setTradingSymbol] = useState<string>('GC=F');
   const [hasAutoRoutedEmployee, setHasAutoRoutedEmployee] = useState(false);
 
   useEffect(() => {
-    if (isActiveEmployee && !hasAutoRoutedEmployee) {
+    if (isActiveEmployee && !hasAutoRoutedEmployee && initialTab === 'overview') {
       setHasAutoRoutedEmployee(true);
       setActiveTab('employee_workspace');
     }
-  }, [isActiveEmployee, hasAutoRoutedEmployee]);
+  }, [isActiveEmployee, hasAutoRoutedEmployee, initialTab]);
   const [density, setDensity] = useState<DisplayDensity>('uhd4k');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [chartPeriod, setChartPeriod] = useState<7 | 30 | 90>(7);
@@ -181,7 +239,7 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
 
   // Profile settings state
   const [editName, setEditName] = useState(profile.displayName);
-  const [editCountry, setEditCountry] = useState<CemacCountryCode>(profile.countryCode);
+  const [editCountry, setEditCountry] = useState<string>(profile.countryCode);
   const [editOperator, setEditOperator] = useState<MobileOperatorId>(profile.preferredOperator);
   const [editPhone, setEditPhone] = useState(profile.phoneNumber);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -400,15 +458,17 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
   };
 
   const handleNavigate = (tab: DashboardTab, quickWalletMode?: 'deposit' | 'withdraw') => {
+    const targetTab =
+      !canAccessEmployeeTools && !ORDINARY_ALLOWED_TABS.has(tab) ? 'overview' : tab;
     if (quickWalletMode) {
       setWalletMode(quickWalletMode);
       setWalletAmount(quickWalletMode === 'deposit' ? '3500' : '2000');
     }
-    if (tab === 'community') {
+    if (targetTab === 'community') {
       setCommunityInitialSubTab('gallery');
       setCommunityInitialKind('withdrawal');
     }
-    setActiveTab(tab);
+    setActiveTab(targetTab);
   };
 
   const handleGoToWalletDepositWithPlan = (planId?: PlanId, amount?: number) => {
@@ -495,10 +555,13 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
         if (numericAmount > reconciled.confirmedWithdrawBalance) {
           throw new Error('Votre solde du Portefeuille Retrait est insuffisant.');
         }
-        const res = await withdrawFunds(profile.uid, numericAmount, walletOperator, walletPhone);
+        const res = await withdrawFunds(profile.uid, numericAmount, walletOperator, walletPhone, {
+          countryCode: profile.countryCode,
+          customHolidays,
+        });
         showToast(
           'success',
-          `Retrait de ${formatFCFA(res.amountNet)} net enregistré (${formatFCFA(res.feeAmount)} frais 15 %) · Réf. ${res.reference}.`
+          `Retrait de ${formatFCFA(res.amountNet)} net enregistré (${formatFCFA(res.feeAmount)} frais 15 %) · ${res.scheduledLabel} · Réf. ${res.reference}.`
         );
       }
     } catch (err) {
@@ -614,15 +677,17 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
     }
   };
 
-  const shareUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/?ref=${profile.referralCode}`
-      : `?ref=${profile.referralCode}`;
+  const shareUrl = buildReferralUrl(profile.referralCode);
 
   const is4K = density === 'uhd4k';
+  const { proofs: publicProofs } = usePublicProofs(18);
+  const safeActiveTab: DashboardTab =
+    !canAccessEmployeeTools && !ORDINARY_ALLOWED_TABS.has(activeTab)
+      ? 'overview'
+      : activeTab;
 
   return (
-    <div className="min-h-screen bg-[#050B18] text-slate-100 flex pb-16 lg:pb-0">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex pb-16 lg:pb-0">
       <DashboardSidebar
         activeTab={activeTab}
         onSelectTab={(tab) => handleNavigate(tab)}
@@ -656,9 +721,16 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
           onOpenMobileNav={() => setMobileNavOpen(true)}
           onSelectTab={(tab) => handleNavigate(tab)}
           isAdmin={isAdmin}
+          isActiveEmployee={isActiveEmployee}
           onOpenAdmin={onOpenAdmin}
           onBackToLanding={onBackToLanding}
           onSignOut={onSignOut}
+        />
+
+        <LiveProofBanderole
+          compact
+          proofs={publicProofs}
+          onCtaClick={() => handleNavigate('community')}
         />
 
         {toast && (
@@ -670,8 +742,8 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
             <div
               className={`rounded-xl px-4 py-3 text-xs sm:text-sm font-medium border flex items-center justify-between gap-3 ${
                 toast.type === 'success'
-                  ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-100'
-                  : 'bg-red-950/70 border-red-500/40 text-red-100'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
               }`}
             >
               <span>{toast.text}</span>
@@ -689,10 +761,14 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
 
         <main
           className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 animate-kora-enter ${
-            is4K ? 'max-w-[2400px]' : 'max-w-[1440px]'
+            safeActiveTab === 'market' || safeActiveTab === 'trading'
+              ? 'max-w-none'
+              : is4K
+              ? 'max-w-[2400px]'
+              : 'max-w-[1440px]'
           }`}
         >
-          {activeTab === 'overview' && (
+          {safeActiveTab === 'overview' && (
             <OverviewSection
               profile={profile}
               reconciled={reconciled}
@@ -708,14 +784,21 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
               hideBalance={hideBalance}
               onToggleHideBalance={() => setHideBalance((prev) => !prev)}
               nowMs={nowMs}
+              canAccessEmployeeTools={canAccessEmployeeTools}
               onNavigate={handleNavigate}
               onMarkOneRead={handleMarkOneRead}
             />
           )}
 
-          {(activeTab === 'portfolio' || activeTab === 'wallet') && (
+          {safeActiveTab === 'news' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <NewsSection onNotify={showToast} />
+            </Suspense>
+          )}
+
+          {(safeActiveTab === 'portfolio' || safeActiveTab === 'wallet') && (
             <WalletSection
-              modeView={activeTab}
+              modeView={safeActiveTab}
               profile={profile}
               reconciled={reconciled}
               contracts={contracts}
@@ -739,12 +822,14 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
               depositProofUrl={depositProofUrl}
               onChangeDepositProofUrl={setDepositProofUrl}
               walletBusy={walletBusy}
+              customHolidays={customHolidays}
+              nowMs={nowMs}
               onSubmitWallet={handleWalletSubmit}
               onNotify={showToast}
             />
           )}
 
-          {activeTab === 'investments' && (
+          {safeActiveTab === 'investments' && (
             <InvestmentsSection
               depositBalance={reconciled.confirmedDepositBalance}
               withdrawBalance={reconciled.confirmedWithdrawBalance}
@@ -756,7 +841,7 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
             />
           )}
 
-          {activeTab === 'referrals' && (
+          {safeActiveTab === 'referrals' && (
             <ReferralsSection
               profile={profile}
               referrals={referrals}
@@ -764,63 +849,73 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
               shareUrl={shareUrl}
               copiedKey={copiedKey}
               onCopy={handleCopy}
-              onOpenAmbassador={() => setActiveTab('ambassador')}
+              canAccessEmployeeTools={canAccessEmployeeTools}
+              onOpenAmbassador={() => handleNavigate('ambassador')}
             />
           )}
 
-          {activeTab === 'ambassador' && (
-            <AmbassadorSection
-              profile={profile}
-              contracts={contracts}
-              staffGroups={staffGroups}
-              staffPayroll={staffPayroll}
-              myInvestmentProofs={myInvestmentProofs}
-              isAdmin={isAdmin}
-              onGoToCommunitySubmitInvestment={() => {
-                setCommunityInitialSubTab('submit');
-                setCommunityInitialKind('investment');
-                setActiveTab('community');
-              }}
-              onGoToInvestments={() => setActiveTab('investments')}
-              onGoToReferrals={() => setActiveTab('referrals')}
-              onNotify={showToast}
-            />
+          {canAccessEmployeeTools && safeActiveTab === 'ambassador' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <AmbassadorSection
+                profile={profile}
+                contracts={contracts}
+                staffGroups={staffGroups}
+                staffPayroll={staffPayroll}
+                myInvestmentProofs={myInvestmentProofs}
+                isAdmin={isAdmin}
+                onGoToCommunitySubmitInvestment={() => {
+                  setCommunityInitialSubTab('submit');
+                  setCommunityInitialKind('investment');
+                  setActiveTab('community');
+                }}
+                onGoToInvestments={() => setActiveTab('investments')}
+                onGoToReferrals={() => setActiveTab('referrals')}
+                onNotify={showToast}
+              />
+            </Suspense>
           )}
 
-          {(activeTab === 'employee_workspace' ||
-            activeTab === 'employee_branch' ||
-            activeTab === 'employee_contract') && (
-            <EmployeeWorkspaceSection
-              mode={
-                activeTab === 'employee_branch'
-                  ? 'branch'
-                  : activeTab === 'employee_contract'
-                    ? 'contract'
-                    : 'workspace'
-              }
-              profile={profile}
-              contracts={contracts}
-              positions={employeePositions}
-              myEmployeeContract={myEmployeeContract}
-              activeEmployeeCount={activeEmployeeCount}
-              allStaffGroups={allStaffGroups}
-              staffPayroll={staffPayroll}
-              myInvestmentProofs={myInvestmentProofs}
-              isAdmin={isAdmin}
-              onGoToInvestments={() => setActiveTab('investments')}
-              onGoToCommunitySubmitInvestment={() => {
-                setCommunityInitialSubTab('submit');
-                setCommunityInitialKind('investment');
-                setActiveTab('community');
-              }}
-              onGoToReferrals={() => setActiveTab('referrals')}
-              onNotify={showToast}
-            />
+          {canAccessEmployeeTools &&
+            (safeActiveTab === 'employee_workspace' ||
+              safeActiveTab === 'employee_branch' ||
+              safeActiveTab === 'employee_contract') && (
+              <Suspense fallback={<SectionLoadingCard />}>
+                <EmployeeWorkspaceSection
+                  mode={
+                    safeActiveTab === 'employee_branch'
+                      ? 'branch'
+                      : safeActiveTab === 'employee_contract'
+                        ? 'contract'
+                        : 'workspace'
+                  }
+                  profile={profile}
+                  contracts={contracts}
+                  positions={employeePositions}
+                  myEmployeeContract={myEmployeeContract}
+                  activeEmployeeCount={activeEmployeeCount}
+                  allStaffGroups={allStaffGroups}
+                  staffPayroll={staffPayroll}
+                  myInvestmentProofs={myInvestmentProofs}
+                  customHolidays={customHolidays}
+                  onGoToInvestments={() => setActiveTab('investments')}
+                  onGoToCommunitySubmitInvestment={() => {
+                    setCommunityInitialSubTab('submit');
+                    setCommunityInitialKind('investment');
+                    setActiveTab('community');
+                  }}
+                  onGoToReferrals={() => setActiveTab('referrals')}
+                  onNotify={showToast}
+                />
+              </Suspense>
+            )}
+
+          {safeActiveTab === 'mobile_app' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <MobileAppSection />
+            </Suspense>
           )}
 
-          {activeTab === 'mobile_app' && <MobileAppSection />}
-
-          {activeTab === 'history' && (
+          {safeActiveTab === 'history' && (
             <HistorySection
               filteredTransactions={filteredTransactions}
               txFilter={txFilter}
@@ -833,39 +928,74 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
             />
           )}
 
-          {activeTab === 'documents' && (
-            <DocumentsSection
-              profile={profile}
-              reconciled={reconciled}
-              contracts={contracts}
-              transactions={transactions}
-              onExportCsv={handleExportCsv}
-              onNotify={showToast}
-            />
+          {canAccessEmployeeTools && safeActiveTab === 'documents' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <DocumentsSection
+                profile={profile}
+                reconciled={reconciled}
+                contracts={contracts}
+                transactions={transactions}
+                onExportCsv={handleExportCsv}
+                onNotify={showToast}
+              />
+            </Suspense>
           )}
 
-          {activeTab === 'market' && <LiveMarketSection />}
-
-          {activeTab === 'community' && (
-            <CommunitySection
-              profile={profile}
-              transactions={transactions}
-              contracts={contracts}
-              initialSubTab={communityInitialSubTab}
-              initialSubmitKind={communityInitialKind}
-              onNotify={showToast}
-            />
+          {safeActiveTab === 'market' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <LiveMarketSection
+                onTradeSymbol={(symbol) => {
+                  setTradingSymbol(symbol);
+                  setActiveTab('trading');
+                }}
+              />
+            </Suspense>
           )}
 
-          {activeTab === 'assistant' && (
-            <AssistantAISection
-              profile={profile}
-              onOpenSupportTickets={() => setActiveTab('support')}
-            />
+          {safeActiveTab === 'trading' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <TradingDashboard
+                profile={profile}
+                initialSymbol={tradingSymbol}
+                paymentGatewayState={pawaPayState}
+                gatewaySettings={saspaySettings}
+                customHolidays={customHolidays}
+                onBackToMainDashboard={() => setActiveTab('overview')}
+                onGoToInvestments={() => setActiveTab('investments')}
+                onNotify={showToast}
+              />
+            </Suspense>
           )}
 
-          {activeTab === 'settings' && (
+          {safeActiveTab === 'community' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <CommunitySection
+                profile={profile}
+                transactions={transactions}
+                contracts={contracts}
+                initialSubTab={communityInitialSubTab}
+                initialSubmitKind={communityInitialKind}
+                onNotify={showToast}
+              />
+            </Suspense>
+          )}
+
+          {safeActiveTab === 'assistant' && (
+            <Suspense fallback={<SectionLoadingCard />}>
+              <AssistantAISection
+                profile={profile}
+                onOpenSupportTickets={() =>
+                  canAccessEmployeeTools ? handleNavigate('support') : handleNavigate('assistant')
+                }
+              />
+            </Suspense>
+          )}
+
+          {safeActiveTab === 'settings' && (
             <SettingsSection
+              profile={profile}
+              isActiveEmployee={isActiveEmployee}
+              myEmployeeContract={myEmployeeContract}
               editName={editName}
               onChangeEditName={setEditName}
               editCountry={editCountry}
@@ -883,7 +1013,7 @@ export const Dashboard4K: React.FC<Dashboard4KProps> = ({
             />
           )}
 
-          {activeTab === 'support' && (
+          {canAccessEmployeeTools && safeActiveTab === 'support' && (
             <SupportSection
               tickets={tickets}
               ticketCategory={ticketCategory}

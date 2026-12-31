@@ -417,6 +417,23 @@
       },
       "required": ["proofId", "reporterUid", "reason", "status", "createdAt"]
     },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Message texte communautaire publié directement après contrôle automatique de sécurité (sans URL, sans PII).",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorDisplayName": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "category": { "type": "string", "enum": ["discussion", "experience", "question", "conseil"] },
+        "content": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "status": { "type": "string", "enum": ["published", "hidden"] },
+        "reportCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorDisplayName", "countryCode", "category", "content", "status", "reportCount", "createdAt", "updatedAt"]
+    },
     "SecurityEvent": {
       "title": "SecurityEvent",
       "description": "Journal silencieux des anomalies anti-triche et anti-fraude visible uniquement par Larson.",
@@ -500,6 +517,141 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["feeChargeMode", "payoutMode", "manualDepositFallback", "updatedAt"]
+    },
+    "TradingWallet": {
+      "title": "TradingWallet",
+      "description": "Portefeuille Trading dédié (séparé des investissements KoraCapital), min recharge 1 000 FCFA à 0%, retrait à 15%.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "availableBalance": { "type": "number" },
+        "lockedBalance": { "type": "number" },
+        "totalDeposited": { "type": "number" },
+        "totalWithdrawn": { "type": "number" },
+        "totalWithdrawalFeesPaid": { "type": "number" },
+        "totalProfitSharePaid": { "type": "number" },
+        "totalRealizedPnl": { "type": "number" },
+        "riskAcknowledgedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "availableBalance", "lockedBalance", "totalDeposited", "totalWithdrawn", "totalWithdrawalFeesPaid", "totalProfitSharePaid", "totalRealizedPnl", "createdAt", "updatedAt"]
+    },
+    "TradingDeposit": {
+      "title": "TradingDeposit",
+      "description": "Demande de recharge du portefeuille Trading (min 1 000 FCFA, frais 0%).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "operator": { "type": "string", "enum": ["orange", "mtn", "airtel", "moov"] },
+        "phoneNumber": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "channel": { "type": "string", "enum": ["online", "manual"] },
+        "amount": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "netAmount": { "type": "number" },
+        "paymentReference": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "proofImageDataUrl": { "type": "string", "maxLength": 450000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "countryCode", "operator", "phoneNumber", "channel", "amount", "feeAmount", "netAmount", "paymentReference", "status", "createdAt", "updatedAt"]
+    },
+    "TradingWithdrawal": {
+      "title": "TradingWithdrawal",
+      "description": "Demande de retrait du portefeuille Trading (frais fixes 15% versés à l'administrateur).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "countryCode": { "type": "string", "enum": ["CM", "GA", "CG", "TD", "CF", "GQ"] },
+        "operator": { "type": "string", "enum": ["orange", "mtn", "airtel", "moov"] },
+        "phoneNumber": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "amountGross": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "amountNet": { "type": "number" },
+        "reference": { "type": "string", "minLength": 6, "maxLength": 48 },
+        "status": { "type": "string", "enum": ["pending", "paid", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "countryCode", "operator", "phoneNumber", "amountGross", "feeAmount", "amountNet", "reference", "status", "createdAt", "updatedAt"]
+    },
+    "TradingOrder": {
+      "title": "TradingOrder",
+      "description": "Position de trading interne indexée sur les vrais cours de marché (partage 70% tradeur / 30% plateforme sur les gains).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["commodity", "forex", "index", "crypto", "equity"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "stakeFcfa": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "stopLossPrice": { "type": "number" },
+        "takeProfitPrice": { "type": "number" },
+        "origin": { "type": "string", "enum": ["manual", "ai_auto_sl", "ai_signals", "ai_target_24h"] },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "exitPrice": { "type": "number" },
+        "grossPnlFcfa": { "type": "number" },
+        "platformShareFcfa": { "type": "number" },
+        "traderNetFcfa": { "type": "number" },
+        "exitReason": { "type": "string", "maxLength": 120 },
+        "openedAt": { "type": "string", "format": "date-time" },
+        "closedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "symbol", "name", "category", "direction", "stakeFcfa", "entryPrice", "origin", "status", "openedAt", "updatedAt"]
+    },
+    "TradingAiSession": {
+      "title": "TradingAiSession",
+      "description": "Session de trading assisté par IA (modes 1, 2 ou 3 avec objectif 24h progressif).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mode": { "type": "string", "enum": ["ai_auto_sl", "ai_signals", "ai_target_24h"] },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "capitalAllocatedFcfa": { "type": "number" },
+        "target24hFcfa": { "type": "number" },
+        "realismLevel": { "type": "string", "enum": ["prudent", "ambitious", "high_risk"] },
+        "sliceSizeFcfa": { "type": "number" },
+        "slicesExecuted": { "type": "number" },
+        "maxSlices": { "type": "number" },
+        "globalStopLossFcfa": { "type": "number" },
+        "realizedPnlFcfa": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "stopped", "target_reached", "stop_hit"] },
+        "rationale": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "symbol", "capitalAllocatedFcfa", "sliceSizeFcfa", "slicesExecuted", "maxSlices", "globalStopLossFcfa", "realizedPnlFcfa", "status", "rationale", "createdAt", "updatedAt"]
+    },
+    "TradingFeeLedger": {
+      "title": "TradingFeeLedger",
+      "description": "Registre immuable des commissions administrateur Trading (frais retrait 15% + part plateforme 30% sur gains).",
+      "type": "object",
+      "properties": {
+        "feeType": { "type": "string", "enum": ["withdrawal_fee_15", "profit_share_30"] },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sourceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "baseAmountFcfa": { "type": "number" },
+        "feeAmountFcfa": { "type": "number" },
+        "description": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["feeType", "userId", "userName", "sourceId", "baseAmountFcfa", "feeAmountFcfa", "description", "createdAt"]
     }
   },
   "firestore": {
@@ -567,6 +719,10 @@
       "schema": { "$ref": "#/entities/CommunityReport" },
       "description": "Signalements communautaires uniques."
     },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Messages texte de discussion de la communauté publiés directement après contrôle automatique."
+    },
     "/securityEvents/{eventId}": {
       "schema": { "$ref": "#/entities/SecurityEvent" },
       "description": "Alertes anti-triche strictement réservées à Larson."
@@ -582,6 +738,30 @@
     "/saspaySettings/{settingId}": {
       "schema": { "$ref": "#/entities/SasPaySettings" },
       "description": "Paramètres globaux SasPay (mode frais, mode retraits, secours manuel)."
+    },
+    "/tradingWallets/{userId}": {
+      "schema": { "$ref": "#/entities/TradingWallet" },
+      "description": "Portefeuille Trading isolé de chaque utilisateur."
+    },
+    "/tradingDeposits/{depositId}": {
+      "schema": { "$ref": "#/entities/TradingDeposit" },
+      "description": "Demandes de recharge Trading (min 1 000 FCFA, frais 0%)."
+    },
+    "/tradingWithdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/TradingWithdrawal" },
+      "description": "Demandes de retrait Trading (frais 15%)."
+    },
+    "/tradingOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/TradingOrder" },
+      "description": "Ordres et positions Trading indexés sur les vrais cours de marché."
+    },
+    "/tradingAiSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TradingAiSession" },
+      "description": "Sessions Trading IA actives et archivées (modes 1, 2, 3)."
+    },
+    "/tradingFeeLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/TradingFeeLedger" },
+      "description": "Journal consolidé des commissions et frais administrateur Trading."
     }
   }
 }

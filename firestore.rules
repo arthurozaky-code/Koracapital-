@@ -18,9 +18,14 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser()
-        && request.auth.token.email != null
-        && request.auth.token.email.lower() == 'zakylarson6@gmail.com';
+      return isSignedIn() && (
+        request.auth.token.admin == true
+        || (
+          isVerifiedUser()
+          && request.auth.token.email != null
+          && request.auth.token.email.lower() == 'zakylarson6@gmail.com'
+        )
+      );
     }
 
     function isOwner(userId) {
@@ -56,7 +61,33 @@ service cloud.firestore {
     }
 
     function isValidCountry(code) {
-      return code in ['CM', 'GA', 'CG', 'TD', 'CF', 'GQ'];
+      return code is string && code.matches('^[A-Z]{2}$');
+    }
+
+    function isEligibleRegistrationCountry(code) {
+      return isValidCountry(code) && !(code in [
+        'AT', 'BG', 'CY', 'CZ', 'EE', 'FI', 'GQ', 'GR', 'GW', 'HR',
+        'HU', 'IE', 'IT', 'LS', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL',
+        'PT', 'RO', 'SE', 'SI', 'SK', 'TD', 'US', 'ZA', 'XC', 'XX', 'XY'
+      ]) && code in [
+        'AD', 'AE', 'AF', 'AG', 'AL', 'AM', 'AO', 'AR', 'AU', 'AZ',
+        'BA', 'BB', 'BD', 'BE', 'BF', 'BH', 'BI', 'BJ', 'BN', 'BO',
+        'BR', 'BS', 'BT', 'BW', 'BY', 'BZ', 'CA', 'CD', 'CF', 'CG',
+        'CH', 'CI', 'CL', 'CM', 'CN', 'CO', 'CR', 'CU', 'CV', 'DE',
+        'DJ', 'DK', 'DM', 'DO', 'DZ', 'EC', 'EG', 'ER', 'ES', 'ET',
+        'FJ', 'FM', 'FR', 'GA', 'GB', 'GD', 'GE', 'GH', 'GM', 'GN',
+        'GT', 'GY', 'HK', 'HN', 'HT', 'ID', 'IL', 'IN', 'IQ', 'IR',
+        'IS', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN',
+        'KP', 'KR', 'KW', 'KZ', 'LA', 'LB', 'LC', 'LI', 'LK', 'LR',
+        'LY', 'MA', 'MC', 'MD', 'ME', 'MG', 'MH', 'MK', 'ML', 'MM',
+        'MN', 'MO', 'MR', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA',
+        'NE', 'NG', 'NI', 'NO', 'NP', 'NR', 'NZ', 'OM', 'PA', 'PE',
+        'PG', 'PH', 'PK', 'PS', 'PW', 'PY', 'QA', 'RS', 'RU', 'RW',
+        'SA', 'SB', 'SC', 'SD', 'SG', 'SL', 'SM', 'SN', 'SO', 'SR',
+        'SS', 'ST', 'SV', 'SY', 'SZ', 'TG', 'TH', 'TJ', 'TL', 'TM',
+        'TN', 'TO', 'TR', 'TT', 'TV', 'TW', 'TZ', 'UA', 'UG', 'UY',
+        'UZ', 'VA', 'VC', 'VE', 'VN', 'VU', 'WS', 'XK', 'YE', 'ZM', 'ZW'
+      ];
     }
 
     function isValidOperator(op) {
@@ -64,7 +95,14 @@ service cloud.firestore {
     }
 
     function isValidPlanId(pid) {
-      return pid in ['starter', 'essor', 'horizon', 'elite', 'prestige', 'souverain'];
+      return pid is string
+        && pid.size() >= 3
+        && pid.size() <= 32
+        && pid.matches('^[a-z0-9][a-z0-9_-]{2,31}$')
+        && (
+          pid in ['starter', 'essor', 'horizon', 'elite', 'prestige', 'souverain']
+          || exists(/databases/$(database)/documents/investmentProducts/$(pid))
+        );
     }
 
     function isValidPositionId(pid) {
@@ -84,18 +122,25 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'displayName', 'email', 'countryCode', 'phoneNumber',
+          'uid', 'memberId', 'displayName', 'email', 'countryCode', 'countryName',
+          'dialCode', 'displayCurrency', 'phoneNumber',
           'preferredOperator', 'referralCode', 'referredByUid', 'referredByCode',
-          'parentSponsorUid', 'grandParentSponsorUid', 'balance', 'depositBalance',
+          'parentSponsorUid', 'grandParentSponsorUid', 'employeeCodeHash',
+          'employeeCodeMasked', 'hasActiveInvestment', 'balance', 'depositBalance',
           'withdrawBalance', 'totalInvested', 'totalEarned', 'totalReferralEarned',
           'totalStaffEarned', 'totalDeposited', 'totalWithdrawn',
           'investedReferralsCount', 'isAmbassador', 'isEmployee', 'employeePositionId',
+          'welcomeBonusClaimed',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
+        && (!('memberId' in data) || (data.memberId is string && data.memberId.size() >= 6 && data.memberId.size() <= 24 && data.memberId.matches('^KC-M-[A-Z0-9]+$')))
         && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
         && isValidCountry(data.countryCode)
+        && (!('countryName' in data) || (data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 64))
+        && (!('dialCode' in data) || (data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 10 && data.dialCode.matches('^\\+[0-9]{1,6}$')))
+        && (!('displayCurrency' in data) || (data.displayCurrency in ['XAF', 'USD', 'EUR', 'CAD', 'GBP', 'NGN', 'GHS', 'MAD', 'XOF', 'CDF', 'ZAR', 'KES']))
         && data.phoneNumber is string && data.phoneNumber.size() >= 6 && data.phoneNumber.size() <= 24 && data.phoneNumber.matches('^[+0-9 ]{6,24}$')
         && isValidOperator(data.preferredOperator)
         && data.referralCode is string && data.referralCode.size() >= 6 && data.referralCode.size() <= 24 && data.referralCode.matches('^[A-Z0-9_\\-]+$')
@@ -103,6 +148,9 @@ service cloud.firestore {
         && (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 24))
         && (!('parentSponsorUid' in data) || (data.parentSponsorUid is string && data.parentSponsorUid.size() <= 128))
         && (!('grandParentSponsorUid' in data) || (data.grandParentSponsorUid is string && data.grandParentSponsorUid.size() <= 128))
+        && (!('employeeCodeHash' in data) || isValidSha256(data.employeeCodeHash))
+        && (!('employeeCodeMasked' in data) || (data.employeeCodeMasked is string && data.employeeCodeMasked.size() <= 24))
+        && (!('hasActiveInvestment' in data) || (data.hasActiveInvestment is bool))
         && isNonNegNumber(data.balance) && data.balance <= 100000000
         && (!('depositBalance' in data) || (isNonNegNumber(data.depositBalance) && data.depositBalance <= 100000000))
         && (!('withdrawBalance' in data) || (isNonNegNumber(data.withdrawBalance) && data.withdrawBalance <= 100000000))
@@ -116,6 +164,7 @@ service cloud.firestore {
         && (!('isAmbassador' in data) || (data.isAmbassador is bool))
         && (!('isEmployee' in data) || (data.isEmployee is bool))
         && (!('employeePositionId' in data) || isValidPositionId(data.employeePositionId))
+        && (!('welcomeBonusClaimed' in data) || (data.welcomeBonusClaimed is bool))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -160,14 +209,29 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    // Long-term 90 to 180 day plan tuples
-    function isValidInvestmentPlanTuple(data) {
+    // Long-term plan tuples: Starter 90 days, Essor through Souverain 100 days (legacy contracts keep crediting via allow update)
+    function isValidBuiltinPlanTuple(data) {
       return (data.planId == 'starter' && data.amount == 3500 && data.dailyGain == 50 && data.durationDays == 90 && data.totalReturnExpected == 4500)
-        || (data.planId == 'essor' && data.amount == 7500 && data.dailyGain == 100 && data.durationDays == 105 && data.totalReturnExpected == 10500)
-        || (data.planId == 'horizon' && data.amount == 15000 && data.dailyGain == 190 && data.durationDays == 120 && data.totalReturnExpected == 22800)
-        || (data.planId == 'elite' && data.amount == 25000 && data.dailyGain == 300 && data.durationDays == 135 && data.totalReturnExpected == 40500)
-        || (data.planId == 'prestige' && data.amount == 35000 && data.dailyGain == 410 && data.durationDays == 150 && data.totalReturnExpected == 61500)
-        || (data.planId == 'souverain' && data.amount == 50000 && data.dailyGain == 560 && data.durationDays == 180 && data.totalReturnExpected == 100800);
+        || (data.planId == 'essor' && data.amount == 7500 && data.dailyGain == 120 && data.durationDays == 100 && data.totalReturnExpected == 12000)
+        || (data.planId == 'horizon' && data.amount == 15000 && data.dailyGain == 260 && data.durationDays == 100 && data.totalReturnExpected == 26000)
+        || (data.planId == 'elite' && data.amount == 25000 && data.dailyGain == 475 && data.durationDays == 100 && data.totalReturnExpected == 47500)
+        || (data.planId == 'prestige' && data.amount == 35000 && data.dailyGain == 720 && data.durationDays == 100 && data.totalReturnExpected == 72000)
+        || (data.planId == 'souverain' && data.amount == 50000 && data.dailyGain == 1100 && data.durationDays == 100 && data.totalReturnExpected == 110000);
+    }
+
+    function isValidInvestmentPlanTuple(data) {
+      return (
+          exists(/databases/$(database)/documents/investmentProducts/$(data.planId))
+          && get(/databases/$(database)/documents/investmentProducts/$(data.planId)).data.active == true
+          && data.amount == get(/databases/$(database)/documents/investmentProducts/$(data.planId)).data.amount
+          && data.dailyGain == get(/databases/$(database)/documents/investmentProducts/$(data.planId)).data.dailyGain
+          && data.durationDays == get(/databases/$(database)/documents/investmentProducts/$(data.planId)).data.durationDays
+          && data.totalReturnExpected == get(/databases/$(database)/documents/investmentProducts/$(data.planId)).data.totalReturn
+        )
+        || (
+          !exists(/databases/$(database)/documents/investmentProducts/$(data.planId))
+          && isValidBuiltinPlanTuple(data)
+        );
     }
 
     function isValidInvestmentShape(data) {
@@ -184,7 +248,7 @@ service cloud.firestore {
         && data.userId == request.auth.uid
         && isValidId(data.userId)
         && isValidPlanId(data.planId)
-        && data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 40
+        && data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 48
         && data.sector is string && data.sector.size() >= 2 && data.sector.size() <= 80
         && data.daysCredited is int && data.daysCredited >= 0 && data.daysCredited <= data.durationDays
         && data.status in ['active', 'completed']
@@ -202,7 +266,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'userId', 'type', 'amountGross', 'feeAmount', 'amountNet',
           'operator', 'phoneNumber', 'reference', 'status', 'description',
-          'relatedLevel', 'createdAt'
+          'relatedLevel', 'payoutWindow', 'scheduledForMs', 'scheduledLabel', 'createdAt'
         ])
         && isValidId(data.userId)
         && data.type in ['deposit', 'withdrawal', 'daily_gain', 'investment', 'referral_bonus', 'staff_salary']
@@ -219,6 +283,9 @@ service cloud.firestore {
         && data.status in ['completed', 'pending']
         && data.description is string && data.description.size() >= 3 && data.description.size() <= 200
         && (!('relatedLevel' in data) || (data.relatedLevel in [1, 2, 3]))
+        && (!('payoutWindow' in data) || (data.payoutWindow in ['immediate_1_2h', 'queued_monday_08h', 'queued_next_business_day']))
+        && (!('scheduledForMs' in data) || isNonNegNumber(data.scheduledForMs))
+        && (!('scheduledLabel' in data) || (data.scheduledLabel is string && data.scheduledLabel.size() <= 120))
         && data.createdAt is timestamp;
     }
 
@@ -435,7 +502,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'userId', 'displayNameShort', 'countryCode', 'operator', 'maskedPhone',
           'proofKind', 'transactionId', 'contractId', 'planName', 'reference',
-          'amountNet', 'imageDataUrl', 'imageSha256', 'caption', 'status',
+          'amountNet', 'imageDataUrl', 'imageSha256', 'caption', 'testimonialQuote', 'status',
           'reportCount', 'moderationNote', 'moderatedBy', 'aiAudit',
           'createdAt', 'updatedAt'
         ])
@@ -450,15 +517,41 @@ service cloud.firestore {
         && (!('planName' in data) || (data.planName is string && data.planName.size() <= 60))
         && data.reference is string && data.reference.size() >= 6 && data.reference.size() <= 48 && data.reference.matches('^[A-Z0-9_\\-]+$')
         && (data.amountNet is int || data.amountNet is float) && data.amountNet >= 1700 && data.amountNet <= 10000000
-        && data.imageDataUrl is string && data.imageDataUrl.size() >= 64 && data.imageDataUrl.size() <= 450000
-        && data.imageDataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+        && data.imageDataUrl is string && data.imageDataUrl.size() >= 32 && data.imageDataUrl.size() <= 450000
+        && (
+          data.imageDataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+          || data.imageDataUrl.matches('^https://firebasestorage\\.googleapis\\.com/.*$')
+        )
         && isValidSha256(data.imageSha256)
         && (!('caption' in data) || (data.caption is string && data.caption.size() <= 240))
+        && (!('testimonialQuote' in data) || (data.testimonialQuote is string && data.testimonialQuote.size() <= 220))
         && data.status in ['pending_review', 'approved', 'rejected']
         && data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 10000
         && (!('moderationNote' in data) || (data.moderationNote is string && data.moderationNote.size() <= 300))
         && (!('moderatedBy' in data) || (data.moderatedBy is string && data.moderatedBy.size() <= 160))
         && (!('aiAudit' in data) || isValidAiAudit(data.aiAudit))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicVerifiedProof(data) {
+      return data.keys().hasAll([
+          'displayNameShort', 'countryCode', 'operator', 'maskedPhone',
+          'proofKind', 'amountNet', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'displayNameShort', 'countryCode', 'operator', 'maskedPhone',
+          'proofKind', 'amountNet', 'planName', 'testimonialQuote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.displayNameShort is string && data.displayNameShort.size() >= 2 && data.displayNameShort.size() <= 40
+        && isValidCountry(data.countryCode)
+        && isValidOperator(data.operator)
+        && data.maskedPhone is string && data.maskedPhone.size() >= 4 && data.maskedPhone.size() <= 24
+        && data.proofKind in ['withdrawal', 'investment']
+        && (data.amountNet is int || data.amountNet is float) && data.amountNet >= 1700 && data.amountNet <= 10000000
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 60))
+        && (!('testimonialQuote' in data) || (data.testimonialQuote is string && data.testimonialQuote.size() <= 220))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -491,7 +584,26 @@ service cloud.firestore {
         && isVerifiedUser()
         && isOwner(userId)
         && isValidUserProfile(incoming())
+        && isEligibleRegistrationCountry(incoming().countryCode)
         && incoming().uid == request.auth.uid
+        && (
+          !('referredByCode' in incoming())
+          || incoming().referredByCode == ''
+          || (
+            'referredByUid' in incoming()
+            && incoming().referredByCode is string
+            && incoming().referredByCode.size() >= 6
+            && incoming().referredByCode.size() <= 24
+            && incoming().referredByUid is string
+            && incoming().referredByUid != request.auth.uid
+            && exists(/databases/$(database)/documents/referralDirectory/$(incoming().referredByCode))
+            && get(/databases/$(database)/documents/referralDirectory/$(incoming().referredByCode)).data.ownerUid == incoming().referredByUid
+          )
+        )
+        && (
+          !('employeeCodeHash' in incoming())
+          || get(/databases/$(database)/documents/employeeInviteCodeChecks/$(incoming().employeeCodeHash)).data.active == true
+        )
         && incoming().balance == 0
         && numOrZero(incoming(), 'depositBalance') == 0
         && numOrZero(incoming(), 'withdrawBalance') == 0
@@ -504,6 +616,7 @@ service cloud.firestore {
         && numOrZero(incoming(), 'investedReferralsCount') == 0
         && (!('isAmbassador' in incoming()) || incoming().isAmbassador == false)
         && (!('isEmployee' in incoming()) || incoming().isEmployee == false)
+        && (!('welcomeBonusClaimed' in incoming()) || incoming().welcomeBonusClaimed == false)
         && !('employeePositionId' in incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -516,10 +629,17 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action A: Owner updates Mobile Money profile settings
+          // Action A: Owner updates profile & international settings
           (
             isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'countryCode', 'phoneNumber', 'preferredOperator', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'countryCode', 'countryName', 'dialCode',
+              'displayCurrency', 'phoneNumber', 'preferredOperator', 'updatedAt'
+            ])
+            && (
+              incoming().countryCode == existing().countryCode
+              || isEligibleRegistrationCountry(incoming().countryCode)
+            )
           )
           ||
           // Action B: Owner dual-wallet update (cannot self-credit depositBalance or totalDeposited or totalStaffEarned!)
@@ -528,7 +648,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'balance', 'depositBalance', 'withdrawBalance',
               'totalInvested', 'totalEarned', 'totalReferralEarned',
-              'totalWithdrawn', 'investedReferralsCount', 'isAmbassador', 'updatedAt'
+              'totalWithdrawn', 'investedReferralsCount', 'isAmbassador',
+              'hasActiveInvestment', 'updatedAt'
             ])
             && incoming().totalDeposited == existing().totalDeposited
             && numOrZero(incoming(), 'totalStaffEarned') == numOrZero(existing(), 'totalStaffEarned')
@@ -547,15 +668,27 @@ service cloud.firestore {
             && incoming().balance == getWithdrawBal(incoming())
           )
           ||
-          // Action C: Verified Admin Larson approves manual deposit -> credits depositBalance & totalDeposited
+          // Action C: Verified Admin Larson approves manual deposit -> credits depositBalance & totalDeposited (plus one-time locked 500 FCFA welcome bonus on first deposit >= 3500 FCFA)
           (
             isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['depositBalance', 'totalDeposited', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['depositBalance', 'totalDeposited', 'welcomeBonusClaimed', 'updatedAt'])
             && numOrZero(incoming(), 'depositBalance') > numOrZero(existing(), 'depositBalance')
             && incoming().totalDeposited > existing().totalDeposited
-            && (numOrZero(incoming(), 'depositBalance') - numOrZero(existing(), 'depositBalance')) == (incoming().totalDeposited - existing().totalDeposited)
             && (incoming().totalDeposited - existing().totalDeposited) >= 1000
             && (incoming().totalDeposited - existing().totalDeposited) <= 10000000
+            && (
+              (
+                (!('welcomeBonusClaimed' in incoming()) || incoming().welcomeBonusClaimed == ('welcomeBonusClaimed' in existing() ? existing().welcomeBonusClaimed : false))
+                && (numOrZero(incoming(), 'depositBalance') - numOrZero(existing(), 'depositBalance')) == (incoming().totalDeposited - existing().totalDeposited)
+              )
+              ||
+              (
+                incoming().welcomeBonusClaimed == true
+                && (!('welcomeBonusClaimed' in existing()) || existing().welcomeBonusClaimed == false)
+                && (incoming().totalDeposited - existing().totalDeposited) >= 3500
+                && (numOrZero(incoming(), 'depositBalance') - numOrZero(existing(), 'depositBalance')) == (incoming().totalDeposited - existing().totalDeposited) + 500
+              )
+            )
           )
           ||
           // Action D: Verified Admin Larson pays monthly employee / ambassador salary (30k-150k FCFA) -> credits withdrawBalance
@@ -991,6 +1124,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // 11b. Public Anonymized Verified Proofs (readable by guests, strictly zero PII, admin writes only)
+    match /publicVerifiedProofs/{proofId} {
+      allow get: if isValidId(proofId);
+      allow list: if request.query.limit <= 60;
+      allow create: if isValidId(proofId)
+        && isAdmin()
+        && isValidPublicVerifiedProof(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(proofId)
+        && isAdmin()
+        && isValidPublicVerifiedProof(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // 12. Community Proof SHA-256 Anti-Duplicate Lock
     match /communityProofHashes/{sha256} {
       allow get: if isSignedIn() && isValidSha256(sha256);
@@ -1175,6 +1325,762 @@ service cloud.firestore {
         && (!('updatedBy' in incoming()) || (incoming().updatedBy is string && incoming().updatedBy.size() <= 160))
         && incoming().updatedAt == request.time;
       allow delete: if false;
+    }
+
+    // 18. Community Text Discussion Posts (direct publish after automated safety validation)
+    match /communityPosts/{postId} {
+      allow get, list: if isVerifiedUser();
+      allow create: if isValidId(postId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'authorUid', 'authorDisplayName', 'countryCode', 'category',
+          'content', 'status', 'reportCount', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'authorUid', 'authorDisplayName', 'countryCode', 'category',
+          'content', 'status', 'reportCount', 'createdAt', 'updatedAt'
+        ])
+        && incoming().authorUid == request.auth.uid
+        && incoming().authorDisplayName is string && incoming().authorDisplayName.size() >= 2 && incoming().authorDisplayName.size() <= 40
+        && isValidCountry(incoming().countryCode)
+        && incoming().category in ['discussion', 'experience', 'question', 'conseil']
+        && incoming().content is string && incoming().content.size() >= 5 && incoming().content.size() <= 800
+        && incoming().status == 'published'
+        && incoming().reportCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(postId)
+        && isVerifiedUser()
+        && (
+          // Author edits their own post content
+          (
+            existing().authorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category', 'updatedAt'])
+            && incoming().category in ['discussion', 'experience', 'question', 'conseil']
+            && incoming().content is string && incoming().content.size() >= 5 && incoming().content.size() <= 800
+            && incoming().updatedAt == request.time
+          )
+          ||
+          // Verified member increments reportCount by exactly +1
+          (
+            existing().authorUid != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt'])
+            && incoming().reportCount is int
+            && incoming().reportCount == existing().reportCount + 1
+            && incoming().updatedAt == request.time
+          )
+          ||
+          // Verified Admin hides/restores a post
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && incoming().status in ['published', 'hidden']
+            && incoming().updatedAt == request.time
+          )
+        );
+      allow delete: if isValidId(postId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    // 19. Dedicated Trading Wallet (isolated from KoraCapital deposit/withdraw wallets)
+    match /tradingWallets/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && incoming().keys().hasAll([
+          'userId', 'availableBalance', 'lockedBalance', 'totalDeposited',
+          'totalWithdrawn', 'totalWithdrawalFeesPaid', 'totalProfitSharePaid',
+          'totalRealizedPnl', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'availableBalance', 'lockedBalance', 'totalDeposited',
+          'totalWithdrawn', 'totalWithdrawalFeesPaid', 'totalProfitSharePaid',
+          'totalRealizedPnl', 'riskAcknowledgedAt', 'createdAt', 'updatedAt'
+        ])
+        && incoming().userId == request.auth.uid
+        && incoming().availableBalance == 0
+        && incoming().lockedBalance == 0
+        && incoming().totalDeposited == 0
+        && incoming().totalWithdrawn == 0
+        && incoming().totalWithdrawalFeesPaid == 0
+        && incoming().totalProfitSharePaid == 0
+        && incoming().totalRealizedPnl == 0
+        && (!('riskAcknowledgedAt' in incoming()) || incoming().riskAcknowledgedAt == request.time)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Owner acknowledges risk disclaimer
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['riskAcknowledgedAt', 'updatedAt'])
+            && incoming().riskAcknowledgedAt == request.time
+          )
+          ||
+          // Action B: Owner trading operations (cannot self-credit totalDeposited; never negative balances)
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'availableBalance', 'lockedBalance', 'totalWithdrawn',
+              'totalWithdrawalFeesPaid', 'totalProfitSharePaid', 'totalRealizedPnl',
+              'riskAcknowledgedAt', 'updatedAt'
+            ])
+            && isNonNegNumber(incoming().availableBalance) && incoming().availableBalance <= 100000000
+            && isNonNegNumber(incoming().lockedBalance) && incoming().lockedBalance <= 100000000
+            && incoming().totalDeposited == existing().totalDeposited
+            && isNonNegNumber(incoming().totalWithdrawn) && incoming().totalWithdrawn >= existing().totalWithdrawn
+            && isNonNegNumber(incoming().totalWithdrawalFeesPaid) && incoming().totalWithdrawalFeesPaid >= existing().totalWithdrawalFeesPaid
+            && isNonNegNumber(incoming().totalProfitSharePaid) && incoming().totalProfitSharePaid >= existing().totalProfitSharePaid
+            && (incoming().totalRealizedPnl is int || incoming().totalRealizedPnl is float)
+            && incoming().availableBalance <= existing().availableBalance + (existing().lockedBalance * 5) + 1000
+            && (
+              incoming().availableBalance <= existing().availableBalance
+              || incoming().lockedBalance < existing().lockedBalance
+            )
+          )
+          ||
+          // Action C: Verified Admin approves Trading Deposit -> credits availableBalance & totalDeposited
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['availableBalance', 'totalDeposited', 'updatedAt'])
+            && isNonNegNumber(incoming().availableBalance) && incoming().availableBalance > existing().availableBalance
+            && isNonNegNumber(incoming().totalDeposited) && incoming().totalDeposited > existing().totalDeposited
+            && (incoming().availableBalance - existing().availableBalance) == (incoming().totalDeposited - existing().totalDeposited)
+            && (incoming().totalDeposited - existing().totalDeposited) >= 1000
+            && (incoming().totalDeposited - existing().totalDeposited) <= 10000000
+          )
+          ||
+          // Action D: Verified Admin rejects pending Trading Withdrawal -> refunds availableBalance
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['availableBalance', 'totalWithdrawn', 'totalWithdrawalFeesPaid', 'updatedAt'])
+            && isNonNegNumber(incoming().availableBalance) && incoming().availableBalance > existing().availableBalance
+            && (incoming().availableBalance - existing().availableBalance) >= 1000
+            && (incoming().availableBalance - existing().availableBalance) <= 10000000
+            && isNonNegNumber(incoming().totalWithdrawn) && incoming().totalWithdrawn <= existing().totalWithdrawn
+            && isNonNegNumber(incoming().totalWithdrawalFeesPaid) && incoming().totalWithdrawalFeesPaid <= existing().totalWithdrawalFeesPaid
+          )
+        );
+      allow delete: if false;
+    }
+
+    // 20. Trading Deposit Requests (min 1 000 FCFA, 0% deposit fee)
+    match /tradingDeposits/{depositId} {
+      allow get: if isValidId(depositId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(depositId)
+        && isVerifiedUser()
+        && numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'totalInvested') >= 3500
+        && incoming().keys().hasAll([
+          'userId', 'userName', 'countryCode', 'operator', 'phoneNumber',
+          'channel', 'amount', 'feeAmount', 'netAmount', 'paymentReference',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'userName', 'countryCode', 'operator', 'phoneNumber',
+          'channel', 'amount', 'feeAmount', 'netAmount', 'paymentReference',
+          'proofImageDataUrl', 'status', 'adminNote', 'reviewedBy',
+          'createdAt', 'updatedAt', 'reviewedAt'
+        ])
+        && incoming().userId == request.auth.uid
+        && incoming().userName is string && incoming().userName.size() >= 2 && incoming().userName.size() <= 80
+        && isValidCountry(incoming().countryCode)
+        && isValidOperator(incoming().operator)
+        && incoming().phoneNumber is string && incoming().phoneNumber.size() >= 6 && incoming().phoneNumber.size() <= 24
+        && incoming().channel in ['online', 'manual']
+        && (incoming().amount is int || incoming().amount is float) && incoming().amount >= 1000 && incoming().amount <= 10000000
+        && incoming().feeAmount == 0
+        && incoming().netAmount == incoming().amount
+        && incoming().paymentReference is string && incoming().paymentReference.size() >= 4 && incoming().paymentReference.size() <= 80
+        && (!('proofImageDataUrl' in incoming()) || (incoming().proofImageDataUrl is string && incoming().proofImageDataUrl.size() >= 64 && incoming().proofImageDataUrl.size() <= 450000 && incoming().proofImageDataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')))
+        && incoming().status == 'pending'
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && !('reviewedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(depositId)
+        && isAdmin()
+        && existing().status == 'pending'
+        && incoming().status in ['approved', 'rejected']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt', 'reviewedAt'])
+        && incoming().updatedAt == request.time
+        && incoming().reviewedAt == request.time
+        && (
+          incoming().status != 'approved'
+          || getAfter(/databases/$(database)/documents/tradingWallets/$(existing().userId)).data.availableBalance
+             >= get(/databases/$(database)/documents/tradingWallets/$(existing().userId)).data.availableBalance + existing().amount
+        );
+      allow delete: if false;
+    }
+
+    // 21. Trading Withdrawal Requests (min 1 000 FCFA, fixed 15% withdrawal fee)
+    match /tradingWithdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(withdrawalId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'userId', 'userName', 'countryCode', 'operator', 'phoneNumber',
+          'amountGross', 'feeAmount', 'amountNet', 'reference',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'userName', 'countryCode', 'operator', 'phoneNumber',
+          'amountGross', 'feeAmount', 'amountNet', 'reference',
+          'status', 'payoutWindow', 'scheduledForMs', 'scheduledLabel',
+          'adminNote', 'reviewedBy', 'createdAt', 'updatedAt', 'reviewedAt'
+        ])
+        && incoming().userId == request.auth.uid
+        && incoming().userName is string && incoming().userName.size() >= 2 && incoming().userName.size() <= 80
+        && isValidCountry(incoming().countryCode)
+        && isValidOperator(incoming().operator)
+        && incoming().phoneNumber is string && incoming().phoneNumber.size() >= 6 && incoming().phoneNumber.size() <= 24
+        && (incoming().amountGross is int || incoming().amountGross is float) && incoming().amountGross >= 1000 && incoming().amountGross <= 10000000
+        && isNonNegNumber(incoming().feeAmount)
+        && incoming().feeAmount * 100 >= incoming().amountGross * 15 - 50
+        && incoming().feeAmount * 100 <= incoming().amountGross * 15 + 50
+        && incoming().amountNet == incoming().amountGross - incoming().feeAmount
+        && incoming().reference is string && incoming().reference.size() >= 6 && incoming().reference.size() <= 48
+        && (!('payoutWindow' in incoming()) || (incoming().payoutWindow in ['immediate_1_2h', 'queued_monday_08h', 'queued_next_business_day']))
+        && (!('scheduledForMs' in incoming()) || isNonNegNumber(incoming().scheduledForMs))
+        && (!('scheduledLabel' in incoming()) || (incoming().scheduledLabel is string && incoming().scheduledLabel.size() <= 120))
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.availableBalance >= incoming().amountGross
+        && getAfter(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.availableBalance
+           <= get(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.availableBalance - incoming().amountGross;
+      allow update: if isValidId(withdrawalId)
+        && isAdmin()
+        && existing().status == 'pending'
+        && incoming().status in ['paid', 'rejected']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'updatedAt', 'reviewedAt'])
+        && incoming().updatedAt == request.time
+        && incoming().reviewedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 22. Trading Orders & Positions (indexed on live market quotes, 70/30 profit split)
+    match /tradingOrders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId)
+        && isVerifiedUser()
+        && numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'totalInvested') >= 3500
+        && incoming().keys().hasAll([
+          'userId', 'userName', 'symbol', 'name', 'category', 'direction',
+          'stakeFcfa', 'entryPrice', 'origin', 'status', 'openedAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'userName', 'symbol', 'name', 'category', 'direction',
+          'stakeFcfa', 'entryPrice', 'stopLossPrice', 'takeProfitPrice',
+          'origin', 'sessionId', 'status', 'openedAt', 'updatedAt'
+        ])
+        && incoming().userId == request.auth.uid
+        && incoming().userName is string && incoming().userName.size() >= 2 && incoming().userName.size() <= 80
+        && incoming().symbol is string && incoming().symbol.size() >= 1 && incoming().symbol.size() <= 24
+        && incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 80
+        && incoming().category in ['commodity', 'forex', 'index', 'crypto', 'equity']
+        && incoming().direction in ['BUY', 'SELL']
+        && (incoming().stakeFcfa is int || incoming().stakeFcfa is float) && incoming().stakeFcfa >= 250 && incoming().stakeFcfa <= 5000000
+        && (incoming().entryPrice is int || incoming().entryPrice is float) && incoming().entryPrice > 0
+        && (!('stopLossPrice' in incoming()) || ((incoming().stopLossPrice is int || incoming().stopLossPrice is float) && incoming().stopLossPrice > 0))
+        && (!('takeProfitPrice' in incoming()) || ((incoming().takeProfitPrice is int || incoming().takeProfitPrice is float) && incoming().takeProfitPrice > 0))
+        && incoming().origin in ['manual', 'ai_auto_sl', 'ai_signals', 'ai_target_24h']
+        && (!('sessionId' in incoming()) || (incoming().sessionId is string && incoming().sessionId.size() <= 128))
+        && incoming().status == 'open'
+        && incoming().openedAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.availableBalance >= incoming().stakeFcfa
+        && getAfter(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.availableBalance
+           <= get(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.availableBalance - incoming().stakeFcfa
+        && getAfter(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.lockedBalance
+           >= get(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.lockedBalance + incoming().stakeFcfa;
+      allow update: if isValidId(orderId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid
+        && existing().status == 'open'
+        && incoming().status == 'closed'
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'exitPrice', 'grossPnlFcfa', 'platformShareFcfa',
+          'traderNetFcfa', 'exitReason', 'closedAt', 'updatedAt'
+        ])
+        && (incoming().exitPrice is int || incoming().exitPrice is float) && incoming().exitPrice > 0
+        && (incoming().grossPnlFcfa is int || incoming().grossPnlFcfa is float)
+        && incoming().grossPnlFcfa >= -existing().stakeFcfa
+        && incoming().grossPnlFcfa <= existing().stakeFcfa * 4
+        && isNonNegNumber(incoming().platformShareFcfa)
+        && (incoming().traderNetFcfa is int || incoming().traderNetFcfa is float)
+        && incoming().traderNetFcfa == incoming().grossPnlFcfa - incoming().platformShareFcfa
+        && (
+          (incoming().grossPnlFcfa <= 0 && incoming().platformShareFcfa == 0)
+          || (
+            incoming().grossPnlFcfa > 0
+            && incoming().platformShareFcfa * 100 >= incoming().grossPnlFcfa * 30 - 100
+            && incoming().platformShareFcfa * 100 <= incoming().grossPnlFcfa * 30 + 100
+          )
+        )
+        && (!('exitReason' in incoming()) || (incoming().exitReason is string && incoming().exitReason.size() <= 120))
+        && incoming().closedAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.lockedBalance
+           <= get(/databases/$(database)/documents/tradingWallets/$(request.auth.uid)).data.lockedBalance - existing().stakeFcfa;
+      allow delete: if false;
+    }
+
+    // 23. AI Trading Sessions (modes 1, 2, 3)
+    match /tradingAiSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && numOrZero(get(/databases/$(database)/documents/users/$(request.auth.uid)).data, 'totalInvested') >= 3500
+        && incoming().keys().hasAll([
+          'userId', 'mode', 'symbol', 'capitalAllocatedFcfa', 'sliceSizeFcfa',
+          'slicesExecuted', 'maxSlices', 'globalStopLossFcfa', 'realizedPnlFcfa',
+          'status', 'rationale', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'mode', 'symbol', 'capitalAllocatedFcfa', 'target24hFcfa',
+          'realismLevel', 'sliceSizeFcfa', 'slicesExecuted', 'maxSlices',
+          'globalStopLossFcfa', 'realizedPnlFcfa', 'status', 'rationale',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().userId == request.auth.uid
+        && incoming().mode in ['ai_auto_sl', 'ai_signals', 'ai_target_24h']
+        && incoming().symbol is string && incoming().symbol.size() >= 1 && incoming().symbol.size() <= 24
+        && (incoming().capitalAllocatedFcfa is int || incoming().capitalAllocatedFcfa is float) && incoming().capitalAllocatedFcfa >= 250 && incoming().capitalAllocatedFcfa <= 10000000
+        && (!('target24hFcfa' in incoming()) || isNonNegNumber(incoming().target24hFcfa))
+        && (!('realismLevel' in incoming()) || incoming().realismLevel in ['prudent', 'ambitious', 'high_risk'])
+        && isNonNegNumber(incoming().sliceSizeFcfa) && incoming().sliceSizeFcfa <= incoming().capitalAllocatedFcfa
+        && incoming().slicesExecuted is int && incoming().slicesExecuted >= 0 && incoming().slicesExecuted <= 100
+        && incoming().maxSlices is int && incoming().maxSlices >= 1 && incoming().maxSlices <= 100
+        && isNonNegNumber(incoming().globalStopLossFcfa)
+        && (incoming().realizedPnlFcfa is int || incoming().realizedPnlFcfa is float)
+        && incoming().status in ['active', 'paused', 'stopped', 'target_reached', 'stop_hit']
+        && incoming().rationale is string && incoming().rationale.size() <= 500
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().mode == existing().mode
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slicesExecuted', 'realizedPnlFcfa', 'status', 'rationale', 'updatedAt'
+        ])
+        && incoming().slicesExecuted is int && incoming().slicesExecuted >= existing().slicesExecuted && incoming().slicesExecuted <= incoming().maxSlices
+        && (incoming().realizedPnlFcfa is int || incoming().realizedPnlFcfa is float)
+        && incoming().status in ['active', 'paused', 'stopped', 'target_reached', 'stop_hit']
+        && incoming().rationale is string && incoming().rationale.size() <= 500
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 24. Immutable Admin Fee & 30% Profit Share Ledger
+    match /tradingFeeLedger/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(entryId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'feeType', 'userId', 'userName', 'sourceId', 'baseAmountFcfa',
+          'feeAmountFcfa', 'description', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'feeType', 'userId', 'userName', 'sourceId', 'baseAmountFcfa',
+          'feeAmountFcfa', 'description', 'createdAt'
+        ])
+        && (incoming().userId == request.auth.uid || isAdmin())
+        && incoming().feeType in ['withdrawal_fee_15', 'profit_share_30']
+        && incoming().userName is string && incoming().userName.size() >= 2 && incoming().userName.size() <= 80
+        && incoming().sourceId is string && incoming().sourceId.size() >= 1 && incoming().sourceId.size() <= 128
+        && isNonNegNumber(incoming().baseAmountFcfa)
+        && isNonNegNumber(incoming().feeAmountFcfa)
+        && incoming().description is string && incoming().description.size() >= 3 && incoming().description.size() <= 200
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 25. Anonymous First-Visit Alerts (Zero PII; Admin-only read/ack/delete)
+    match /visitorAlerts/{visitorId} {
+      allow get, list: if isAdmin();
+      allow create: if visitorId.size() >= 8 && visitorId.size() <= 48
+        && visitorId.matches('^vis_[a-zA-Z0-9_\\-]+$')
+        && incoming().keys().hasAll([
+          'id', 'visitorId', 'deviceType', 'language', 'entryPath',
+          'referrerHost', 'hasReferralCode', 'read', 'createdAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'visitorId', 'deviceType', 'language', 'entryPath',
+          'referrerHost', 'hasReferralCode', 'read', 'createdAtMs'
+        ])
+        && incoming().id == visitorId
+        && incoming().visitorId == visitorId
+        && incoming().deviceType in ['mobile', 'tablet', 'desktop']
+        && incoming().language is string && incoming().language.size() >= 2 && incoming().language.size() <= 16
+        && incoming().entryPath is string && incoming().entryPath.size() >= 1 && incoming().entryPath.size() <= 80
+        && incoming().referrerHost is string && incoming().referrerHost.size() >= 1 && incoming().referrerHost.size() <= 64
+        && incoming().hasReferralCode is bool
+        && incoming().read == false
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000;
+      allow update: if isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read is bool;
+      allow delete: if isAdmin();
+    }
+
+    // 26. Custom Platform Public Holidays (Public read for withdrawal blocking; Admin-only write)
+    match /platformHolidays/{holidayId} {
+      allow get, list: if true;
+      allow create: if isValidId(holidayId)
+        && isAdmin()
+        && incoming().keys().hasAll([
+          'id', 'dateKey', 'name', 'countryCode', 'recurring', 'createdBy', 'createdAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'dateKey', 'name', 'countryCode', 'recurring', 'createdBy', 'createdAtMs'
+        ])
+        && incoming().id == holidayId
+        && incoming().dateKey is string && incoming().dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 80
+        && (incoming().countryCode == 'ALL' || isValidCountry(incoming().countryCode))
+        && incoming().recurring is bool
+        && incoming().createdBy is string && incoming().createdBy.size() <= 120
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 27. Category-Based Employee Mission Logs (Required for month-end payroll validation)
+    match /employeeMissionLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'id', 'userId', 'userName', 'contractId', 'positionId',
+          'missionId', 'missionTitle', 'monthKey', 'workDateKey',
+          'summary', 'status', 'createdAtMs', 'updatedAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'userId', 'userName', 'contractId', 'positionId',
+          'missionId', 'missionTitle', 'monthKey', 'workDateKey',
+          'summary', 'evidenceUrl', 'status', 'adminNote', 'reviewedBy',
+          'createdAtMs', 'updatedAtMs', 'reviewedAtMs'
+        ])
+        && incoming().id == logId
+        && incoming().userId == request.auth.uid
+        && incoming().userName is string && incoming().userName.size() >= 2 && incoming().userName.size() <= 80
+        && incoming().contractId is string && incoming().contractId.size() >= 1 && incoming().contractId.size() <= 128
+        && incoming().positionId in ['advisor', 'team_lead', 'supervisor', 'director']
+        && incoming().missionId is string && incoming().missionId.size() >= 2 && incoming().missionId.size() <= 64
+        && incoming().missionTitle is string && incoming().missionTitle.size() >= 3 && incoming().missionTitle.size() <= 120
+        && incoming().monthKey is string && incoming().monthKey.matches('^\\d{4}-\\d{2}$')
+        && incoming().workDateKey is string && incoming().workDateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && incoming().summary is string && incoming().summary.size() >= 15 && incoming().summary.size() <= 800
+        && (!('evidenceUrl' in incoming()) || (incoming().evidenceUrl is string && incoming().evidenceUrl.size() <= 300 && incoming().evidenceUrl.matches('^https://.*')))
+        && incoming().status == 'pending_review'
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000
+        && incoming().updatedAtMs is int && incoming().updatedAtMs >= incoming().createdAtMs
+        && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active';
+      allow update: if isValidId(logId)
+        && isAdmin()
+        && existing().status == 'pending_review'
+        && incoming().status in ['approved', 'rejected']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'reviewedAtMs', 'updatedAtMs'])
+        && (!('adminNote' in incoming()) || (incoming().adminNote is string && incoming().adminNote.size() <= 300))
+        && incoming().reviewedBy is string && incoming().reviewedBy.size() <= 120
+        && incoming().reviewedAtMs is int && incoming().reviewedAtMs > 1700000000000
+        && incoming().updatedAtMs is int && incoming().updatedAtMs >= incoming().reviewedAtMs;
+      allow delete: if false;
+    }
+
+    // 28. Confidential Employee Team Code Vault (Admin & AI audit only)
+    match /employeeInviteCodesPrivate/{codeHash} {
+      allow get, list, update, delete: if isAdmin();
+      allow create: if isValidSha256(codeHash)
+        && incoming().keys().hasAll([
+          'codeHash', 'codeValue', 'codeMasked', 'kind', 'employeeUid',
+          'employeeName', 'employeeMemberId', 'contractNumber', 'positionId',
+          'positionTitle', 'countryCode', 'hmacSignature', 'active',
+          'usesCount', 'confirmedInvestorsCount', 'issuedAtMs', 'updatedAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'codeHash', 'codeValue', 'codeMasked', 'kind', 'employeeUid',
+          'employeeName', 'employeeMemberId', 'contractNumber', 'positionId',
+          'positionTitle', 'countryCode', 'hmacSignature', 'active',
+          'usesCount', 'confirmedInvestorsCount', 'lastAiAudit', 'issuedAtMs', 'updatedAtMs'
+        ])
+        && incoming().codeHash == codeHash
+        && incoming().codeValue is string && incoming().codeValue.matches('^(KCE|KCD)-[A-Z0-9]{4}-[A-Z0-9]{4}$')
+        && incoming().codeMasked is string && incoming().codeMasked.size() <= 24
+        && incoming().kind in ['employee', 'direction']
+        && incoming().hmacSignature is string && incoming().hmacSignature.size() >= 32 && incoming().hmacSignature.size() <= 128
+        && incoming().active is bool
+        && incoming().usesCount is int && incoming().usesCount >= 0
+        && incoming().confirmedInvestorsCount is int && incoming().confirmedInvestorsCount >= 0
+        && incoming().issuedAtMs is int && incoming().issuedAtMs > 1700000000000
+        && incoming().updatedAtMs is int && incoming().updatedAtMs >= incoming().issuedAtMs
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && incoming().employeeUid == request.auth.uid
+            && incoming().kind == 'employee'
+            && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active'
+          )
+        );
+    }
+
+    // 29. Public Opaque Code Verification Flag (zero PII, NO listing allowed)
+    match /employeeInviteCodeChecks/{codeHash} {
+      allow get: if isValidSha256(codeHash);
+      allow list: if false;
+      allow create, update: if isValidSha256(codeHash)
+        && incoming().keys().hasAll(['active', 'kind', 'updatedAtMs'])
+        && incoming().keys().hasOnly(['active', 'kind', 'updatedAtMs'])
+        && incoming().active is bool
+        && incoming().kind in ['employee', 'direction']
+        && incoming().updatedAtMs is int && incoming().updatedAtMs > 1700000000000
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active'
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 30. Signed-in Routing Table (maps codeHash -> ownerUid only, NO listing)
+    match /employeeInviteCodeRouting/{codeHash} {
+      allow get: if isSignedIn() && isValidSha256(codeHash);
+      allow list: if false;
+      allow create, update: if isValidSha256(codeHash)
+        && incoming().keys().hasAll(['ownerUid', 'active', 'kind', 'updatedAtMs'])
+        && incoming().keys().hasOnly(['ownerUid', 'active', 'kind', 'updatedAtMs'])
+        && isValidId(incoming().ownerUid)
+        && incoming().active is bool
+        && incoming().kind in ['employee', 'direction']
+        && incoming().updatedAtMs is int && incoming().updatedAtMs > 1700000000000
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && incoming().ownerUid == request.auth.uid
+            && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active'
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 31. Employee Own Shareable Team Code (Owner or Admin read only)
+    match /employeeOwnTeamCode/{ownerUid} {
+      allow get: if isValidId(ownerUid) && (isOwner(ownerUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(ownerUid)
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && isOwner(ownerUid)
+            && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active'
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 32. Immutable Signup Attribution bound to Mandatory Team Code
+    match /employeeCodeAttributions/{userUid} {
+      allow get: if isValidId(userUid) && (isOwner(userUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userUid)
+        && isVerifiedUser()
+        && isOwner(userUid)
+        && incoming().keys().hasAll(['userUid', 'memberId', 'codeHash', 'codeMasked', 'teamOwnerUid', 'kind', 'createdAtMs'])
+        && incoming().keys().hasOnly(['userUid', 'memberId', 'codeHash', 'codeMasked', 'teamOwnerUid', 'kind', 'createdAtMs'])
+        && incoming().userUid == request.auth.uid
+        && incoming().memberId is string && incoming().memberId.size() >= 6 && incoming().memberId.size() <= 24
+        && isValidSha256(incoming().codeHash)
+        && incoming().codeMasked is string && incoming().codeMasked.size() <= 24
+        && isValidId(incoming().teamOwnerUid)
+        && incoming().kind in ['employee', 'direction']
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000;
+      allow update, delete: if false;
+    }
+
+    // 33. Materialized Team Members (only confirmed investors registered via owner's code)
+    match /employeeTeamMembers/{memberUid} {
+      allow get: if isValidId(memberUid) && isSignedIn() && (existing().ownerUid == request.auth.uid || existing().memberUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(memberUid)
+        && isVerifiedUser()
+        && isOwner(memberUid)
+        && incoming().keys().hasAll([
+          'memberUid', 'memberId', 'ownerUid', 'codeHash', 'displayNameShort',
+          'countryCode', 'firstPlanName', 'investedAmount', 'status', 'activatedAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'memberUid', 'memberId', 'ownerUid', 'codeHash', 'displayNameShort',
+          'countryCode', 'firstPlanName', 'investedAmount', 'status', 'activatedAtMs'
+        ])
+        && incoming().memberUid == request.auth.uid
+        && incoming().ownerUid != request.auth.uid
+        && isValidId(incoming().ownerUid)
+        && isValidSha256(incoming().codeHash)
+        && incoming().memberId is string && incoming().memberId.size() <= 24
+        && incoming().displayNameShort is string && incoming().displayNameShort.size() <= 32
+        && isValidCountry(incoming().countryCode)
+        && incoming().firstPlanName is string && incoming().firstPlanName.size() <= 40
+        && isNonNegNumber(incoming().investedAmount) && incoming().investedAmount >= 3500
+        && incoming().status == 'active'
+        && incoming().activatedAtMs is int && incoming().activatedAtMs > 1700000000000
+        && get(/databases/$(database)/documents/employeeCodeAttributions/$(memberUid)).data.teamOwnerUid == incoming().ownerUid;
+      allow update, delete: if false;
+    }
+
+    // 34. Daily Employee Attendance Check-ins
+    match /employeeAttendance/{attId} {
+      allow get: if isValidId(attId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(attId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'id', 'userId', 'userName', 'memberId', 'contractId', 'positionId',
+          'workDateKey', 'monthKey', 'checkInTimeLabel', 'status', 'createdAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'userId', 'userName', 'memberId', 'contractId', 'positionId',
+          'workDateKey', 'monthKey', 'checkInTimeLabel', 'status', 'note', 'createdAtMs'
+        ])
+        && incoming().id == attId
+        && incoming().userId == request.auth.uid
+        && incoming().workDateKey is string && incoming().workDateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && incoming().monthKey is string && incoming().monthKey.matches('^\\d{4}-\\d{2}$')
+        && incoming().status in ['present', 'late']
+        && (!('note' in incoming()) || (incoming().note is string && incoming().note.size() <= 200))
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000
+        && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active';
+      allow update, delete: if false;
+    }
+
+    // 35. Employee End-of-Day Reports with 3 Proof Types + AI Audit
+    match /employeeDailyReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'id', 'userId', 'userName', 'memberId', 'contractId', 'positionId',
+          'positionTitle', 'workDateKey', 'monthKey', 'checkedIn', 'summary',
+          'proofLinks', 'prospectRefs', 'status', 'createdAtMs', 'updatedAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'userId', 'userName', 'memberId', 'contractId', 'positionId',
+          'positionTitle', 'workDateKey', 'monthKey', 'checkedIn', 'summary',
+          'screenshotDataUrl', 'proofLinks', 'prospectRefs', 'status',
+          'createdAtMs', 'updatedAtMs'
+        ])
+        && incoming().id == reportId
+        && incoming().userId == request.auth.uid
+        && incoming().workDateKey is string && incoming().workDateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && incoming().monthKey is string && incoming().monthKey.matches('^\\d{4}-\\d{2}$')
+        && incoming().checkedIn is bool
+        && incoming().summary is string && incoming().summary.size() >= 20 && incoming().summary.size() <= 1200
+        && (!('screenshotDataUrl' in incoming()) || (incoming().screenshotDataUrl is string && incoming().screenshotDataUrl.size() >= 64 && incoming().screenshotDataUrl.size() <= 450000 && incoming().screenshotDataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')))
+        && incoming().proofLinks is list && incoming().proofLinks.size() <= 5
+        && incoming().prospectRefs is list && incoming().prospectRefs.size() <= 15
+        && incoming().status == 'pending_review'
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000
+        && incoming().updatedAtMs is int && incoming().updatedAtMs >= incoming().createdAtMs
+        && get(/databases/$(database)/documents/employeeContracts/$(request.auth.uid)).data.status == 'active';
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'aiAudit', 'adminNote', 'reviewedBy', 'reviewedAtMs', 'updatedAtMs'])
+        && incoming().status in ['pending_review', 'approved', 'rejected', 'infraction']
+        && (!('adminNote' in incoming()) || (incoming().adminNote is string && incoming().adminNote.size() <= 300))
+        && (!('reviewedBy' in incoming()) || (incoming().reviewedBy is string && incoming().reviewedBy.size() <= 120))
+        && incoming().updatedAtMs is int && incoming().updatedAtMs > 1700000000000;
+      allow delete: if false;
+    }
+
+    // 36. Progressive Employee Disciplinary Records (Admin decision, owner read-only)
+    match /employeeDisciplinaryRecords/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId)
+        && isAdmin()
+        && incoming().keys().hasAll([
+          'id', 'userId', 'userName', 'contractNumber', 'monthKey', 'workDateKey',
+          'reason', 'sourceType', 'actionType', 'strikeNumber', 'aiFlagged',
+          'decidedBy', 'active', 'createdAtMs'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'userId', 'userName', 'contractNumber', 'monthKey', 'workDateKey',
+          'reason', 'sourceType', 'sourceId', 'actionType', 'strikeNumber',
+          'aiFlagged', 'aiRecommendation', 'decidedBy', 'active', 'createdAtMs'
+        ])
+        && incoming().id == recordId
+        && isValidId(incoming().userId)
+        && incoming().actionType in ['warning', 'salary_hold', 'suspension', 'cleared']
+        && incoming().strikeNumber is int && incoming().strikeNumber >= 1
+        && incoming().active is bool
+        && incoming().createdAtMs is int && incoming().createdAtMs > 1700000000000;
+      allow update: if isValidId(recordId)
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'actionType'])
+        && incoming().active is bool
+        && incoming().actionType in ['warning', 'salary_hold', 'suspension', 'cleared'];
+      allow delete: if false;
+    }
+
+    // 37–39. Server-Only SasPay Webhook & Resource Ownership Persistence (Admin SDK only)
+    match /saspayWebhookEvents/{eventHash} {
+      allow read, write: if false;
+    }
+
+    match /saspayPaymentStatuses/{referenceId} {
+      allow read, write: if false;
+    }
+
+    match /saspayResourceOwners/{resourceId} {
+      allow read, write: if false;
+    }
+
+    // 40. Admin-Managed Dynamic Investment Product Catalog (public read, admin write with solvency caps)
+    match /investmentProducts/{productId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(productId)
+        && isAdmin()
+        && incoming().keys().hasAll([
+          'id', 'name', 'sector', 'amount', 'dailyGain', 'durationDays',
+          'totalReturn', 'dailyRatePercent', 'active', 'updatedAtMs', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'name', 'sector', 'tagline', 'amount', 'dailyGain', 'durationDays',
+          'totalReturn', 'dailyRatePercent', 'imageUrl', 'riskLabel', 'audience',
+          'active', 'updatedAtMs', 'updatedAt'
+        ])
+        && incoming().id == productId
+        && incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 48
+        && incoming().sector is string && incoming().sector.size() >= 2 && incoming().sector.size() <= 80
+        && incoming().amount is int && incoming().amount >= 1000 && incoming().amount <= 10000000
+        && incoming().dailyGain is int && incoming().dailyGain >= 10 && incoming().dailyGain <= 1000000
+        && incoming().durationDays is int && incoming().durationDays >= 30 && incoming().durationDays <= 365
+        && incoming().totalReturn == incoming().dailyGain * incoming().durationDays
+        && incoming().totalReturn > incoming().amount
+        && incoming().totalReturn <= incoming().amount * 4
+        && incoming().active is bool
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
     }
   }
 }

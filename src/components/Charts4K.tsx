@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { formatCompactFCFA, formatFCFA, INVESTMENT_PLANS } from '../constants/koraData';
+import { formatCompactFCFA, formatFCFA } from '../constants/koraData';
+import { useProductCatalog } from '../hooks/useProductCatalog';
 import { FinancialTransaction, InvestmentContract } from '../types/kora';
 
 interface EvolutionChartProps {
@@ -125,19 +126,19 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
   const xLabelStep = periodDays === 7 ? 1 : periodDays === 30 ? 5 : 15;
 
   return (
-    <div className="bg-[#0B152A] border border-white/10 rounded-2xl p-5 lg:p-6 flex flex-col justify-between">
+    <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 lg:p-6 flex flex-col justify-between">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
           <div>
-            <h3 className="text-base font-bold text-white tracking-tight">
+            <h3 className="text-base font-bold text-[#0F172A] tracking-tight">
               Vue d’ensemble du portefeuille
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Historique réel calculé à partir des transactions confirmées ({periodDays} jours)
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1 p-1 bg-[#060D1C] border border-white/10 rounded-lg">
+        <div className="flex items-center gap-1 p-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
           {([7, 30, 90] as const).map((days) => (
             <button
               key={days}
@@ -145,8 +146,8 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
               onClick={() => onPeriodChange(days)}
               className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 periodDays === days
-                  ? 'bg-[#172B52] text-[#E6B949] border border-[#E6B949]/30'
-                  : 'text-slate-400 hover:text-white border border-transparent'
+                  ? 'bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]'
+                  : 'text-[#64748B] hover:text-[#0F172A] border border-transparent'
               }`}
             >
               {days} derniers jours
@@ -155,23 +156,23 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-4 mb-3 pb-3 border-b border-white/10">
+      <div className="flex flex-wrap items-baseline justify-between gap-4 mb-3 pb-3 border-b border-[#E2E8F0]">
         <div>
-          <span className="text-xs text-slate-400 block">
+          <span className="text-xs text-[#64748B] block">
             {hoverIdx !== null ? `Solde confirmé · ${activePoint?.label}` : 'Solde confirmé actuel'}
           </span>
-          <span className="text-2xl font-bold text-white font-mono tabular-nums tracking-tight">
+          <span className="text-2xl font-bold text-[#0F172A] font-mono tabular-nums tracking-tight">
             {formatFCFA(activePoint?.value ?? totalHistoricalConfirmed)}
           </span>
         </div>
         <div className="flex items-center gap-5">
           <div className="text-right">
-            <span className="text-[11px] text-slate-400 block">Rythme contrats actifs</span>
-            <span className="text-sm font-semibold text-emerald-400 font-mono tabular-nums">
+            <span className="text-[11px] text-[#64748B] block">Rythme contrats actifs</span>
+            <span className="text-sm font-semibold text-[#15803D] font-mono tabular-nums">
               {activeDailyRate > 0 ? `+${formatFCFA(activeDailyRate)} / j` : '0 FCFA / j'}
             </span>
           </div>
-          <div className="px-3 py-1.5 rounded-lg bg-[#0F62FE] text-white text-xs font-bold font-mono tabular-nums">
+          <div className="px-3 py-1.5 rounded-lg bg-[#1E40AF] text-white text-xs font-bold font-mono tabular-nums">
             {formatFCFA(activePoint?.value ?? totalHistoricalConfirmed)}
           </div>
         </div>
@@ -186,14 +187,13 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
         >
           <defs>
             <linearGradient id="koraElectricArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1D7AFC" stopOpacity="0.42" />
-              <stop offset="75%" stopColor="#0F4EC7" stopOpacity="0.10" />
-              <stop offset="100%" stopColor="#081124" stopOpacity="0.00" />
+              <stop offset="0%" stopColor="#1E40AF" stopOpacity="0.16" />
+              <stop offset="75%" stopColor="#3B82F6" stopOpacity="0.05" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.00" />
             </linearGradient>
             <linearGradient id="koraElectricStroke" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#38BDF8" />
-              <stop offset="55%" stopColor="#2589FF" />
-              <stop offset="100%" stopColor="#E6B949" />
+              <stop offset="0%" stopColor="#1E40AF" />
+              <stop offset="100%" stopColor="#2563EB" />
             </linearGradient>
           </defs>
 
@@ -204,7 +204,7 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
                 y1={tick.y}
                 x2={width - padRight}
                 y2={tick.y}
-                stroke="rgba(148, 163, 184, 0.14)"
+                stroke={idx === 0 ? '#CBD5E1' : '#E2E8F0'}
                 strokeWidth="1"
                 strokeDasharray={idx === 0 ? undefined : '3 3'}
               />
@@ -212,7 +212,7 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
                 x={padLeft - 10}
                 y={tick.y + 4}
                 textAnchor="end"
-                className="fill-slate-400 text-[11px] font-mono tabular-nums"
+                className="fill-[#334155] text-[11px] font-semibold font-mono tabular-nums"
               >
                 {formatCompactFCFA(tick.val)}
               </text>
@@ -226,7 +226,7 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
               d={linePath}
               fill="none"
               stroke="url(#koraElectricStroke)"
-              strokeWidth="2.75"
+              strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -243,7 +243,7 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
                     x={pt.x}
                     y={height - 8}
                     textAnchor="middle"
-                    className="fill-slate-400 text-[11px]"
+                    className="fill-[#334155] text-[11px] font-medium"
                   >
                     {pt.label}
                   </text>
@@ -254,8 +254,8 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
                     y1={padTop}
                     x2={pt.x}
                     y2={height - padBottom}
-                    stroke="#E6B949"
-                    strokeOpacity="0.6"
+                    stroke="#1E40AF"
+                    strokeOpacity="0.45"
                     strokeWidth="1"
                     strokeDasharray="3 3"
                   />
@@ -266,7 +266,7 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
                     cy={pt.y}
                     r={isHovered ? 5.5 : 3.5}
                     fill="#FFFFFF"
-                    stroke={isHovered ? '#E6B949' : '#2589FF'}
+                    stroke={isHovered ? '#1D4ED8' : '#1E40AF'}
                     strokeWidth="2.5"
                   />
                 )}
@@ -314,11 +314,11 @@ export const CashflowComparisonChart: React.FC<CashflowChartProps> = ({ transact
       .reduce((s, t) => s + t.amountGross, 0);
 
     return [
-      { id: 'dep', label: 'Dépôts confirmés', value: deposits, color: '#22C55E' },
-      { id: 'inv', label: 'Capital placé', value: investments, color: '#E6B949' },
+      { id: 'dep', label: 'Dépôts confirmés', value: deposits, color: '#15803D' },
+      { id: 'inv', label: 'Capital placé', value: investments, color: '#1E40AF' },
       { id: 'gain', label: 'Gains réalisés', value: gains, color: '#10B981' },
-      { id: 'par', label: 'Parrainage', value: referrals, color: '#F97316' },
-      { id: 'ret', label: 'Retraits bruts', value: withdrawals, color: '#8B5CF6' },
+      { id: 'par', label: 'Parrainage', value: referrals, color: '#0369A1' },
+      { id: 'ret', label: 'Retraits bruts', value: withdrawals, color: '#64748B' },
     ];
   }, [transactions]);
 
@@ -326,13 +326,13 @@ export const CashflowComparisonChart: React.FC<CashflowChartProps> = ({ transact
   const active = buckets.find((b) => b.id === hoveredBucket);
 
   return (
-    <div className="bg-[#0B152A] border border-white/10 rounded-2xl p-5 lg:p-6 flex flex-col justify-between">
+    <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 lg:p-6 flex flex-col justify-between">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-base font-bold text-white tracking-tight">
+          <h3 className="text-base font-bold text-[#0F172A] tracking-tight">
             Flux financiers par nature
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-[#64748B] mt-0.5">
             {active ? `${active.label} : ${formatFCFA(active.value)}` : 'Survolez une barre pour le détail confirmé en FCFA'}
           </p>
         </div>
@@ -349,12 +349,12 @@ export const CashflowComparisonChart: React.FC<CashflowChartProps> = ({ transact
               className="space-y-1.5 cursor-default"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-300">{bucket.label}</span>
-                <span className="font-mono tabular-nums font-bold text-white">
+                <span className="font-medium text-[#475569]">{bucket.label}</span>
+                <span className="font-mono tabular-nums font-bold text-[#0F172A]">
                   {formatFCFA(bucket.value)}
                 </span>
               </div>
-              <div className="w-full h-2.5 bg-[#060D1C] border border-white/5 rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-[#F1F5F9] border border-[#E2E8F0] rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-200"
                   style={{
@@ -376,22 +376,24 @@ interface AllocationDonutProps {
 }
 
 const SEGMENT_COLORS = [
-  '#E6B949',
-  '#2589FF',
-  '#10B981',
-  '#8B5CF6',
-  '#F97316',
-  '#38BDF8',
+  '#1E40AF',
+  '#3B82F6',
+  '#15803D',
+  '#0284C7',
+  '#475569',
+  '#64748B',
 ];
 
 export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts }) => {
+  const { allProducts } = useProductCatalog();
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
 
   const allocation = useMemo(() => {
     const active = contracts.filter((c) => c.status === 'active');
     const total = active.reduce((s, c) => s + c.amount, 0);
 
-    const byPlan = INVESTMENT_PLANS.map((plan, idx) => {
+    const knownIds = new Set(allProducts.map((p) => p.id));
+    const byPlan = allProducts.map((plan, idx) => {
       const amount = active
         .filter((c) => c.planId === plan.id)
         .reduce((s, c) => s + c.amount, 0);
@@ -405,8 +407,30 @@ export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts
       };
     }).filter((item) => item.amount > 0);
 
+    // Include any historical contracts whose planId is no longer in the catalog
+    const extraGroups = new Map<string, { name: string; amount: number }>();
+    for (const c of active) {
+      if (knownIds.has(c.planId)) continue;
+      const prev = extraGroups.get(c.planId);
+      extraGroups.set(c.planId, {
+        name: prev?.name || c.planName || c.planId,
+        amount: (prev?.amount || 0) + c.amount,
+      });
+    }
+    let extraIdx = allProducts.length;
+    for (const [planId, entry] of extraGroups.entries()) {
+      byPlan.push({
+        planId,
+        name: entry.name,
+        amount: entry.amount,
+        percent: total > 0 ? (entry.amount / total) * 100 : 0,
+        color: SEGMENT_COLORS[extraIdx % SEGMENT_COLORS.length],
+      });
+      extraIdx += 1;
+    }
+
     return { total, items: byPlan };
-  }, [contracts]);
+  }, [allProducts, contracts]);
 
   const size = 188;
   const strokeWidth = 22;
@@ -416,22 +440,22 @@ export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts
   let cumulativeOffset = 0;
 
   return (
-    <div className="bg-[#0B152A] border border-white/10 rounded-2xl p-5 lg:p-6 flex flex-col justify-between">
+    <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 lg:p-6 flex flex-col justify-between">
       <div>
-        <h3 className="text-base font-bold text-white tracking-tight">
+        <h3 className="text-base font-bold text-[#0F172A] tracking-tight">
           Répartition du portefeuille
         </h3>
-        <p className="text-xs text-slate-400 mt-0.5">
+        <p className="text-xs text-[#64748B] mt-0.5">
           Ventilation par produit actif en FCFA
         </p>
       </div>
 
       {allocation.items.length === 0 ? (
         <div className="py-8 text-center space-y-2.5">
-          <div className="w-28 h-28 mx-auto rounded-full border-[14px] border-white/5 flex items-center justify-center">
-            <span className="text-xs font-mono text-slate-400">0 %</span>
+          <div className="w-28 h-28 mx-auto rounded-full border-[14px] border-[#F1F5F9] flex items-center justify-center">
+            <span className="text-xs font-mono text-[#64748B]">0 %</span>
           </div>
-          <p className="text-xs text-slate-400 max-w-[230px] mx-auto">
+          <p className="text-xs text-[#64748B] max-w-[230px] mx-auto">
             Activez un contrat dès 3 500 FCFA pour visualiser la répartition de votre capital.
           </p>
         </div>
@@ -450,7 +474,7 @@ export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts
                 cy={size / 2}
                 r={radius}
                 fill="none"
-                stroke="rgba(255,255,255,0.06)"
+                stroke="#F1F5F9"
                 strokeWidth={strokeWidth}
               />
               {allocation.items.map((item) => {
@@ -478,11 +502,11 @@ export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts
               })}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <span className="text-[11px] text-slate-400">Capital actif</span>
-              <span className="text-sm font-bold text-white font-mono tabular-nums">
+              <span className="text-[11px] text-[#64748B]">Capital actif</span>
+              <span className="text-sm font-bold text-[#0F172A] font-mono tabular-nums">
                 {formatCompactFCFA(allocation.total)}
               </span>
-              <span className="text-[10px] text-[#E6B949]">FCFA</span>
+              <span className="text-[10px] text-[#1E40AF] font-semibold">FCFA</span>
             </div>
           </div>
 
@@ -493,7 +517,7 @@ export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts
                 onMouseEnter={() => setActivePlanId(item.planId)}
                 onMouseLeave={() => setActivePlanId(null)}
                 className={`flex items-center justify-between gap-3 py-1.5 px-2.5 rounded-lg transition-colors cursor-default ${
-                  activePlanId === item.planId ? 'bg-white/10' : 'bg-white/[0.02]'
+                  activePlanId === item.planId ? 'bg-[#EFF6FF]' : 'bg-[#F8FAFC]'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -501,11 +525,11 @@ export const AssetAllocationDonut: React.FC<AllocationDonutProps> = ({ contracts
                     className="w-2.5 h-2.5 rounded-xs shrink-0"
                     style={{ backgroundColor: item.color }}
                   />
-                  <span className="text-xs font-medium text-slate-200 truncate">
+                  <span className="text-xs font-medium text-[#334155] truncate">
                     {item.name}
                   </span>
                 </div>
-                <span className="text-xs font-bold font-mono tabular-nums text-white shrink-0">
+                <span className="text-xs font-bold font-mono tabular-nums text-[#0F172A] shrink-0">
                   {item.percent.toFixed(1)} %
                 </span>
               </div>
@@ -524,7 +548,7 @@ interface SparklineProps {
 
 export const Sparkline4K: React.FC<SparklineProps> = ({
   values,
-  strokeColor = '#2589FF',
+  strokeColor = '#1E40AF',
 }) => {
   const safe = values.length >= 2 ? values : [0, 0, 1, 2];
   const min = Math.min(...safe);

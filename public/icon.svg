@@ -1,7 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#060D1E"/>
-  <path d="M64 16L104 31V62C104 86.5 86.8 105.2 64 113C41.2 105.2 24 86.5 24 62V31L64 16Z" stroke="#E6B949" stroke-width="6" stroke-linejoin="round"/>
-  <rect x="40" y="66" width="10" height="22" rx="2" fill="#E6B949"/>
-  <rect x="56" y="52" width="10" height="36" rx="2" fill="#F3CA62"/>
-  <path d="M72 44L88 30V78L72 88V44Z" fill="#C99A2E"/>
+<svg width="512" height="512" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0C1B38"/>
+      <stop offset="55%" stop-color="#050B18"/>
+      <stop offset="100%" stop-color="#02060F"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="18" y1="12" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5D98B"/>
+      <stop offset="45%" stop-color="#E6B949"/>
+      <stop offset="100%" stop-color="#A67C1E"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="60" y1="14" x2="60" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="#050B18"/>
+  <path d="M60 12L101 27V58.5C101 81.8 83.7 99.6 60 108.5C36.3 99.6 19 81.8 19 58.5V27L60 12Z" fill="url(#bg)" stroke="url(#gold)" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M60 19L94.5 31.5V58C94.5 77.6 80 92.8 60 100.6C40 92.8 25.5 77.6 25.5 58V31.5L60 19Z" fill="url(#shine)" stroke="#E6B949" stroke-opacity="0.3" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M44.5 39L49.5 29.5L55 35L60 25.5L65 35L70.5 29.5L75.5 39H44.5Z" fill="url(#gold)"/>
+  <rect x="44.5" y="41.5" width="31" height="2.2" rx="1.1" fill="url(#gold)"/>
+  <rect x="37" y="49.5" width="8" height="36" rx="1.6" fill="#F8FAFC"/>
+  <path d="M45 67.5L64 49.5H73.5L54.2 67.5L74.5 85.5H64L45 67.5Z" fill="url(#gold)"/>
+  <path d="M83.2 56.2C80.6 53.4 76.7 51.8 72.3 51.8C70.1 51.8 68 52.2 66.1 52.9L69.9 58C70.7 57.7 71.5 57.6 72.3 57.6C77.7 57.6 81.8 61.7 81.8 67.5C81.8 73.3 77.7 77.4 72.3 77.4C71.5 77.4 70.6 77.3 69.8 77L66 82.1C67.9 82.9 70 83.2 72.3 83.2C76.8 83.2 80.8 81.6 83.4 78.8C86 76 87.5 72 87.5 67.5C87.5 62.9 85.9 58.9 83.2 56.2Z" fill="#F8FAFC"/>
+  <path d="M56.2 91L60 95L63.8 91L60 87.8L56.2 91Z" fill="url(#gold)"/>
 </svg>

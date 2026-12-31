@@ -46,22 +46,22 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#090D16] text-slate-100 flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-[#111827] border border-white/10 rounded-xl p-8 space-y-5">
-            <div className="flex items-center gap-3 text-amber-400">
+        <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl shadow-sm p-8 space-y-5">
+            <div className="flex items-center gap-3 text-amber-700">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h2 className="text-xl font-bold tracking-tight">Interruption temporaire</h2>
+              <h2 className="text-xl font-bold tracking-tight text-[#0F172A]">Interruption temporaire</h2>
             </div>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-[#475569] leading-relaxed">
               Une opération n’a pas pu aboutir correctement. Vos données enregistrées restent protégées dans votre coffre.
             </p>
-            <div className="bg-black/40 border border-white/10 rounded-lg p-3 text-xs font-mono text-slate-400 break-words max-h-32 overflow-auto">
+            <div className="bg-[#F1F5F9] border border-[#E2E8F0] rounded-lg p-3 text-xs font-mono text-[#334155] break-words max-h-32 overflow-auto">
               {this.state.message}
             </div>
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 text-slate-950 font-semibold text-sm hover:bg-amber-400 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1E40AF] text-white font-semibold text-sm hover:bg-[#1D4ED8] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Recharger l’application</span>

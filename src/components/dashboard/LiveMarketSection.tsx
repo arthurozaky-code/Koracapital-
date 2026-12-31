@@ -1,22 +1,50 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
+  CandlestickChart,
+  Info,
+  Maximize2,
+  Minimize2,
   RefreshCw,
+  RotateCcw,
+  Search,
+  TrendingUp,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { MARKET_BANNER_IMAGE_URL } from '../../constants/koraData';
 import {
   fetchMarketCandles,
   fetchMarketQuotes,
   MarketCandlesResponse,
+  MarketRangeKey,
 } from '../../services/marketService';
-import { MarketCandle, MarketQuote } from '../../types/kora';
+import {
+  computeBollinger,
+  computeEMA,
+  computeRSI,
+  computeSentiment,
+  computeSMA,
+} from '../../services/tradingService';
+import { MarketQuote } from '../../types/kora';
 
-type MarketRange = '1d' | '5d' | '1mo' | '6mo' | '1y';
+type RenderQuality = '4hd' | '4k';
+type ChartStyle = 'candles' | 'line' | 'area';
 
-const RANGE_OPTIONS: Array<{ id: MarketRange; label: string }> = [
+interface LiveMarketSectionProps {
+  initialSymbol?: string;
+  compactMode?: boolean;
+  onTradeSymbol?: (symbol: string) => void;
+  onQuoteSelected?: (quote: MarketQuote) => void;
+  onQuotesUpdated?: (quotes: MarketQuote[]) => void;
+}
+
+const RANGE_OPTIONS: Array<{ id: MarketRangeKey; label: string }> = [
+  { id: '15m', label: '15m' },
   { id: '1d', label: '1J' },
   { id: '5d', label: '5J' },
   { id: '1mo', label: '1M' },
@@ -50,61 +78,73 @@ function formatVolume(vol: number): string {
   return String(Math.round(vol));
 }
 
-function computeSMA(candles: MarketCandle[], period: number): Array<number | null> {
-  const result: Array<number | null> = [];
-  let sum = 0;
-  for (let i = 0; i < candles.length; i += 1) {
-    sum += candles[i].close;
-    if (i >= period) {
-      sum -= candles[i - period].close;
-    }
-    if (i >= period - 1) {
-      result.push(sum / period);
-    } else {
-      result.push(null);
-    }
-  }
-  return result;
-}
-
-export const LiveMarketSection: React.FC = () => {
+export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
+  initialSymbol = 'GC=F',
+  compactMode = false,
+  onTradeSymbol,
+  onQuoteSelected,
+  onQuotesUpdated,
+}) => {
   const [quotes, setQuotes] = useState<MarketQuote[]>([]);
   const [quotesSource, setQuotesSource] = useState('');
   const [quotesLoading, setQuotesLoading] = useState(true);
   const [quotesError, setQuotesError] = useState<string | null>(null);
 
-  const [selectedSymbol, setSelectedSymbol] = useState<string>('GC=F');
-  const [selectedRange, setSelectedRange] = useState<MarketRange>('1d');
+  const [selectedSymbol, setSelectedSymbol] = useState<string>(initialSymbol);
+  const [selectedRange, setSelectedRange] = useState<MarketRangeKey>('1d');
   const [candlesData, setCandlesData] = useState<MarketCandlesResponse | null>(null);
   const [candlesLoading, setCandlesLoading] = useState(true);
   const [candlesError, setCandlesError] = useState<string | null>(null);
 
-  const [showSma, setShowSma] = useState(true);
+  const [quality, setQuality] = useState<RenderQuality>('4k');
+  const [chartStyle, setChartStyle] = useState<ChartStyle>('candles');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState<number>(96);
+  const [showSma7, setShowSma7] = useState(true);
+  const [showSma25, setShowSma25] = useState(true);
+  const [showEma12, setShowEma12] = useState(false);
+  const [showBollinger, setShowBollinger] = useState(false);
+  const [showRsi, setShowRsi] = useState(true);
   const [showVolume, setShowVolume] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [bannerFailed, setBannerFailed] = useState(false);
 
+  const [tableCategory, setTableCategory] = useState<'all' | MarketQuote['category']>('all');
+  const [tableSearch, setTableSearch] = useState('');
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 960, height: 420 });
+  const terminalRef = useRef<HTMLDivElement | null>(null);
+  const [canvasSize, setCanvasSize] = useState({ width: 1200, height: 580 });
 
-  const loadQuotes = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const res = await fetchMarketQuotes();
-      setQuotes(res.quotes);
-      setQuotesSource(res.source);
-      setQuotesError(null);
-    } catch (err) {
-      setQuotesError(err instanceof Error ? err.message : 'Flux boursier indisponible.');
-    } finally {
-      setQuotesLoading(false);
-      if (isManual) setRefreshing(false);
+  useEffect(() => {
+    if (initialSymbol && initialSymbol !== selectedSymbol) {
+      setSelectedSymbol(initialSymbol);
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSymbol]);
 
-  const loadCandles = useCallback(async (symbol: string, range: MarketRange) => {
+  const loadQuotes = useCallback(
+    async (isManual = false) => {
+      if (isManual) setRefreshing(true);
+      try {
+        const res = await fetchMarketQuotes();
+        setQuotes(res.quotes);
+        setQuotesSource(res.source);
+        setQuotesError(null);
+        onQuotesUpdated?.(res.quotes);
+      } catch (err) {
+        setQuotesError(err instanceof Error ? err.message : 'Flux boursier indisponible.');
+      } finally {
+        setQuotesLoading(false);
+        if (isManual) setRefreshing(false);
+      }
+    },
+    [onQuotesUpdated]
+  );
+
+  const loadCandles = useCallback(async (symbol: string, range: MarketRangeKey) => {
     setCandlesLoading(true);
     setHoverIndex(null);
     try {
@@ -129,7 +169,7 @@ export const LiveMarketSection: React.FC = () => {
 
   useEffect(() => {
     void loadCandles(selectedSymbol, selectedRange);
-    if (selectedRange === '1d' || selectedRange === '5d') {
+    if (selectedRange === '15m' || selectedRange === '1d' || selectedRange === '5d') {
       const id = window.setInterval(() => {
         void loadCandles(selectedSymbol, selectedRange);
       }, 30_000);
@@ -138,25 +178,80 @@ export const LiveMarketSection: React.FC = () => {
     return undefined;
   }, [selectedSymbol, selectedRange, loadCandles]);
 
-  // Responsive HiDPI canvas tracking
+  const selectedQuote = useMemo(
+    () => quotes.find((q) => q.symbol === selectedSymbol) ?? null,
+    [quotes, selectedSymbol]
+  );
+
+  const onQuoteSelectedRef = useRef(onQuoteSelected);
+  useEffect(() => {
+    onQuoteSelectedRef.current = onQuoteSelected;
+  }, [onQuoteSelected]);
+
+  useEffect(() => {
+    if (selectedQuote) {
+      onQuoteSelectedRef.current?.(selectedQuote);
+    }
+  }, [selectedQuote]);
+
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreen]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
       if (rect && rect.width > 0) {
+        const baseH = isFullscreen
+          ? Math.max(480, Math.floor(window.innerHeight - 230))
+          : compactMode
+          ? rect.width < 640
+            ? 380
+            : 490
+          : rect.width < 640
+          ? 410
+          : rect.width < 1024
+          ? 520
+          : 610;
         setCanvasSize({
           width: Math.floor(rect.width),
-          height: rect.width < 640 ? 320 : 440,
+          height: baseH,
         });
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [isFullscreen, compactMode]);
 
-  const candles = candlesData?.candles ?? [];
-  const sma20 = useMemo(() => computeSMA(candles, 20), [candles]);
+  const allCandles = useMemo(() => candlesData?.candles ?? [], [candlesData]);
+  const closes = useMemo(() => allCandles.map((c) => c.close), [allCandles]);
+  const fullSma7 = useMemo(() => computeSMA(closes, 7), [closes]);
+  const fullSma25 = useMemo(() => computeSMA(closes, 25), [closes]);
+  const fullEma12 = useMemo(() => computeEMA(closes, 12), [closes]);
+  const fullBoll = useMemo(() => computeBollinger(closes, 20, 2), [closes]);
+  const fullRsi = useMemo(() => computeRSI(closes, 14), [closes]);
+
+  const sliceStart = Math.max(0, allCandles.length - Math.min(visibleCount, allCandles.length));
+  const candles = useMemo(() => allCandles.slice(sliceStart), [allCandles, sliceStart]);
+  const sma7 = useMemo(() => fullSma7.slice(sliceStart), [fullSma7, sliceStart]);
+  const sma25 = useMemo(() => fullSma25.slice(sliceStart), [fullSma25, sliceStart]);
+  const ema12 = useMemo(() => fullEma12.slice(sliceStart), [fullEma12, sliceStart]);
+  const boll = useMemo(() => fullBoll.slice(sliceStart), [fullBoll, sliceStart]);
+  const rsi = useMemo(() => fullRsi.slice(sliceStart), [fullRsi, sliceStart]);
+  const sentiment = useMemo(() => computeSentiment(allCandles), [allCandles]);
+  const latestRsi = useMemo(() => {
+    for (let i = fullRsi.length - 1; i >= 0; i -= 1) {
+      if (fullRsi[i] !== null) return fullRsi[i];
+    }
+    return null;
+  }, [fullRsi]);
 
   const activeCandle = useMemo(() => {
     if (candles.length === 0) return null;
@@ -168,22 +263,28 @@ export const LiveMarketSection: React.FC = () => {
 
   const layout = useMemo(() => {
     const padLeft = 16;
-    const padRight = 78;
-    const padTop = 20;
+    const padRight = 92;
+    const padTop = 22;
     const padBottom = 34;
-    const plotW = Math.max(100, canvasSize.width - padLeft - padRight);
-    const totalPlotH = Math.max(120, canvasSize.height - padTop - padBottom);
-    const volH = showVolume ? Math.floor(totalPlotH * 0.22) : 0;
-    const priceH = totalPlotH - volH - (showVolume ? 14 : 0);
-    return { padLeft, padRight, padTop, padBottom, plotW, priceH, volH };
-  }, [canvasSize, showVolume]);
+    const plotW = Math.max(120, canvasSize.width - padLeft - padRight);
+    const totalPlotH = Math.max(200, canvasSize.height - padTop - padBottom);
+    const volH = showVolume ? Math.floor(totalPlotH * 0.14) : 0;
+    const rsiH = showRsi ? Math.floor(totalPlotH * 0.18) : 0;
+    const gaps = (showVolume ? 14 : 0) + (showRsi ? 18 : 0);
+    const priceH = Math.max(120, totalPlotH - volH - rsiH - gaps);
+    return { padLeft, padRight, padTop, padBottom, plotW, priceH, volH, rsiH };
+  }, [canvasSize, showVolume, showRsi]);
 
-  // Draw crisp Retina/4K HD candlestick chart on canvas
+  // Draw crisp 4HD / 4K Ultra multi-mode pro trading chart
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || candles.length === 0) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const nativeDpr = window.devicePixelRatio || 1;
+    const targetScale = quality === '4k' ? Math.max(nativeDpr, 4) : Math.max(nativeDpr, 2);
+    const maxSafeScale = 6144 / Math.max(canvasSize.width, 1);
+    const dpr = Math.min(targetScale, maxSafeScale, 4);
+
     canvas.width = Math.floor(canvasSize.width * dpr);
     canvas.height = Math.floor(canvasSize.height * dpr);
     canvas.style.width = `${canvasSize.width}px`;
@@ -194,12 +295,12 @@ export const LiveMarketSection: React.FC = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const { width, height } = canvasSize;
-    const { padLeft, padTop, plotW, priceH, volH } = layout;
+    const { padLeft, padTop, plotW, priceH, volH, rsiH } = layout;
 
-    // Deep midnight institutional chart backdrop
+    // Clean institutional white chart canvas with subtle bottom slate tint
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#071124');
-    bgGrad.addColorStop(1, '#040914');
+    bgGrad.addColorStop(0, '#FFFFFF');
+    bgGrad.addColorStop(1, '#F8FAFC');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
@@ -210,31 +311,42 @@ export const LiveMarketSection: React.FC = () => {
       const c = candles[i];
       if (c.low < minPrice) minPrice = c.low;
       if (c.high > maxPrice) maxPrice = c.high;
-      if (showSma && sma20[i] !== null) {
-        const s = sma20[i] as number;
-        if (s < minPrice) minPrice = s;
-        if (s > maxPrice) maxPrice = s;
+      if (showSma7 && sma7[i] !== null) {
+        minPrice = Math.min(minPrice, sma7[i] as number);
+        maxPrice = Math.max(maxPrice, sma7[i] as number);
+      }
+      if (showSma25 && sma25[i] !== null) {
+        minPrice = Math.min(minPrice, sma25[i] as number);
+        maxPrice = Math.max(maxPrice, sma25[i] as number);
+      }
+      if (showEma12 && ema12[i] !== null) {
+        minPrice = Math.min(minPrice, ema12[i] as number);
+        maxPrice = Math.max(maxPrice, ema12[i] as number);
+      }
+      if (showBollinger && boll[i]?.upper !== null && boll[i]?.lower !== null) {
+        minPrice = Math.min(minPrice, boll[i].lower as number);
+        maxPrice = Math.max(maxPrice, boll[i].upper as number);
       }
       if (c.volume > maxVol) maxVol = c.volume;
     }
 
     const priceSpan = Math.max(maxPrice - minPrice, maxPrice * 0.002 || 1);
-    minPrice -= priceSpan * 0.06;
-    maxPrice += priceSpan * 0.06;
+    minPrice -= priceSpan * 0.07;
+    maxPrice += priceSpan * 0.07;
     const paddedSpan = maxPrice - minPrice;
 
     const yForPrice = (p: number) => padTop + ((maxPrice - p) / paddedSpan) * priceH;
     const step = plotW / candles.length;
-    const bodyW = Math.max(2, Math.min(12, step * 0.66));
+    const bodyW = Math.max(2.5, Math.min(18, step * 0.68));
 
-    // Horizontal hairline grid & price axis
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+    // Horizontal price grid + crisp axis labels
+    ctx.strokeStyle = '#E2E8F0';
     ctx.lineWidth = 1;
-    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
-    const gridLines = 5;
+    const gridLines = 6;
     for (let i = 0; i <= gridLines; i += 1) {
       const ratio = i / gridLines;
       const p = maxPrice - ratio * paddedSpan;
@@ -244,17 +356,20 @@ export const LiveMarketSection: React.FC = () => {
       ctx.lineTo(padLeft + plotW, y);
       ctx.stroke();
 
-      ctx.fillStyle = '#94A3B8';
+      ctx.fillStyle = '#334155';
       const decimals = p < 5 ? 4 : p >= 10000 ? 0 : 2;
       ctx.fillText(
         p.toLocaleString('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
-        padLeft + plotW + 8,
+        padLeft + plotW + 10,
         y
       );
     }
 
+    const bottomPlotY =
+      padTop + priceH + (showVolume ? volH + 14 : 0) + (showRsi ? rsiH + 18 : 0);
+
     // Vertical time ticks
-    const tickCount = Math.min(6, Math.max(3, Math.floor(plotW / 140)));
+    const tickCount = Math.min(8, Math.max(4, Math.floor(plotW / 145)));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let t = 0; t < tickCount; t += 1) {
@@ -264,65 +379,58 @@ export const LiveMarketSection: React.FC = () => {
       );
       const x = Math.round(padLeft + idx * step + step / 2) + 0.5;
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+      ctx.strokeStyle = '#F1F5F9';
       ctx.moveTo(x, padTop);
-      ctx.lineTo(x, padTop + priceH + (showVolume ? volH + 14 : 0));
+      ctx.lineTo(x, bottomPlotY);
       ctx.stroke();
 
       const dt = new Date(candles[idx].time);
       const label =
-        selectedRange === '1d'
+        selectedRange === '15m' || selectedRange === '1d'
           ? dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
           : dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
-      ctx.fillStyle = '#64748B';
+      ctx.fillStyle = '#475569';
       ctx.fillText(label, x, height - 22);
     }
 
-    // Volume histogram
-    if (showVolume && maxVol > 0) {
-      const volBaseY = padTop + priceH + 14 + volH;
-      for (let i = 0; i < candles.length; i += 1) {
-        const c = candles[i];
-        const bull = c.close >= c.open;
-        const barH = Math.max(1, (c.volume / maxVol) * volH);
-        const cx = padLeft + i * step + step / 2;
-        ctx.fillStyle = bull ? 'rgba(16, 185, 129, 0.30)' : 'rgba(244, 63, 94, 0.30)';
-        ctx.fillRect(cx - bodyW / 2, volBaseY - barH, bodyW, barH);
+    // Bollinger Bands shaded corridor
+    if (showBollinger) {
+      ctx.beginPath();
+      let startedUpper = false;
+      for (let i = 0; i < boll.length; i += 1) {
+        const u = boll[i].upper;
+        if (u === null) continue;
+        const x = padLeft + i * step + step / 2;
+        const y = yForPrice(u);
+        if (!startedUpper) {
+          ctx.moveTo(x, y);
+          startedUpper = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
       }
+      for (let i = boll.length - 1; i >= 0; i -= 1) {
+        const l = boll[i].lower;
+        if (l === null) continue;
+        const x = padLeft + i * step + step / 2;
+        const y = yForPrice(l);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.08)';
+      ctx.fill();
     }
 
-    // Candlesticks (wicks + bodies)
-    for (let i = 0; i < candles.length; i += 1) {
-      const c = candles[i];
-      const bull = c.close >= c.open;
-      const color = bull ? '#10B981' : '#F43F5E';
-      const cx = Math.round(padLeft + i * step + step / 2) + 0.5;
-      const yHigh = yForPrice(c.high);
-      const yLow = yForPrice(c.low);
-      const yOpen = yForPrice(c.open);
-      const yClose = yForPrice(c.close);
-
+    const drawLine = (values: Array<number | null>, color: string, widthPx: number, dash?: number[]) => {
+      ctx.beginPath();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(cx, yHigh);
-      ctx.lineTo(cx, yLow);
-      ctx.stroke();
-
-      const top = Math.min(yOpen, yClose);
-      const barH = Math.max(1.5, Math.abs(yClose - yOpen));
-      ctx.fillStyle = color;
-      ctx.fillRect(cx - bodyW / 2, top, bodyW, barH);
-    }
-
-    // SMA 20 Golden Moving Average
-    if (showSma) {
-      ctx.beginPath();
-      ctx.strokeStyle = '#E6B949';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = widthPx;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      if (dash) ctx.setLineDash(dash);
       let started = false;
-      for (let i = 0; i < sma20.length; i += 1) {
-        const val = sma20[i];
+      for (let i = 0; i < values.length; i += 1) {
+        const val = values[i];
         if (val === null) continue;
         const x = padLeft + i * step + step / 2;
         const y = yForPrice(val);
@@ -334,24 +442,148 @@ export const LiveMarketSection: React.FC = () => {
         }
       }
       ctx.stroke();
+      if (dash) ctx.setLineDash([]);
+    };
+
+    // Main Series by ChartStyle
+    if (chartStyle === 'candles') {
+      for (let i = 0; i < candles.length; i += 1) {
+        const c = candles[i];
+        const bull = c.close >= c.open;
+        const color = bull ? '#059669' : '#E11D48';
+        const wickColor = bull ? '#047857' : '#BE123C';
+        const cx = Math.round(padLeft + i * step + step / 2) + 0.5;
+        const yHigh = yForPrice(c.high);
+        const yLow = yForPrice(c.low);
+        const yOpen = yForPrice(c.open);
+        const yClose = yForPrice(c.close);
+
+        ctx.strokeStyle = wickColor;
+        ctx.lineWidth = step > 10 ? 1.5 : 1.15;
+        ctx.beginPath();
+        ctx.moveTo(cx, yHigh);
+        ctx.lineTo(cx, yLow);
+        ctx.stroke();
+
+        const top = Math.min(yOpen, yClose);
+        const barH = Math.max(2, Math.abs(yClose - yOpen));
+        ctx.fillStyle = color;
+        ctx.fillRect(cx - bodyW / 2, top, bodyW, barH);
+      }
+    } else {
+      const trendUp = candles[candles.length - 1].close >= candles[0].close;
+      const strokeCol = trendUp ? '#059669' : '#E11D48';
+      if (chartStyle === 'area') {
+        ctx.beginPath();
+        for (let i = 0; i < candles.length; i += 1) {
+          const x = padLeft + i * step + step / 2;
+          const y = yForPrice(candles[i].close);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        const lastX = padLeft + (candles.length - 1) * step + step / 2;
+        const firstX = padLeft + step / 2;
+        ctx.lineTo(lastX, padTop + priceH);
+        ctx.lineTo(firstX, padTop + priceH);
+        ctx.closePath();
+        const areaGrad = ctx.createLinearGradient(0, padTop, 0, padTop + priceH);
+        areaGrad.addColorStop(0, trendUp ? 'rgba(5, 150, 105, 0.22)' : 'rgba(225, 29, 72, 0.20)');
+        areaGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = areaGrad;
+        ctx.fill();
+      }
+      drawLine(candles.map((c) => c.close), strokeCol, 2.3);
     }
 
-    // Last price dashed line + label pill
+    if (showBollinger) {
+      drawLine(boll.map((b) => b.upper), 'rgba(2, 132, 199, 0.65)', 1.2, [4, 3]);
+      drawLine(boll.map((b) => b.lower), 'rgba(2, 132, 199, 0.65)', 1.2, [4, 3]);
+    }
+    if (showSma7) drawLine(sma7, '#0284C7', 1.7);
+    if (showSma25) drawLine(sma25, '#1E40AF', 1.9);
+    if (showEma12) drawLine(ema12, '#7C3AED', 1.7);
+
+    // Volume histogram
+    if (showVolume && maxVol > 0) {
+      const volBaseY = padTop + priceH + 14 + volH;
+      for (let i = 0; i < candles.length; i += 1) {
+        const c = candles[i];
+        const bull = c.close >= c.open;
+        const barH = Math.max(1.5, (c.volume / maxVol) * volH);
+        const cx = padLeft + i * step + step / 2;
+        ctx.fillStyle = bull ? 'rgba(5, 150, 105, 0.35)' : 'rgba(225, 29, 72, 0.35)';
+        ctx.fillRect(cx - bodyW / 2, volBaseY - barH, bodyW, barH);
+      }
+    }
+
+    // RSI (14) sub-pane
+    if (showRsi) {
+      const rsiTop = padTop + priceH + (showVolume ? volH + 14 : 0) + 18;
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, rsiTop);
+      ctx.lineTo(padLeft + plotW, rsiTop);
+      ctx.stroke();
+
+      const yForRsi = (val: number) => rsiTop + ((100 - val) / 100) * rsiH;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(padLeft, yForRsi(70));
+      ctx.lineTo(padLeft + plotW, yForRsi(70));
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(5, 150, 105, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(padLeft, yForRsi(30));
+      ctx.lineTo(padLeft + plotW, yForRsi(30));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('70', padLeft + plotW + 10, yForRsi(70));
+      ctx.fillText('30', padLeft + plotW + 10, yForRsi(30));
+      ctx.fillStyle = '#7C3AED';
+      ctx.fillText('RSI(14)', padLeft + 6, rsiTop + 9);
+
+      ctx.beginPath();
+      ctx.strokeStyle = '#7C3AED';
+      ctx.lineWidth = 1.75;
+      let started = false;
+      for (let i = 0; i < rsi.length; i += 1) {
+        const v = rsi[i];
+        if (v === null) continue;
+        const x = padLeft + i * step + step / 2;
+        const y = yForRsi(v);
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+    }
+
+    // Current price dashed line + royal-blue badge
     const lastPrice = candles[candles.length - 1].close;
     const lastY = Math.round(yForPrice(lastPrice)) + 0.5;
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(230, 185, 73, 0.55)';
-    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = 'rgba(30, 64, 175, 0.7)';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.moveTo(padLeft, lastY);
     ctx.lineTo(padLeft + plotW, lastY);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = '#E6B949';
-    ctx.fillRect(padLeft + plotW + 2, lastY - 9, 72, 18);
-    ctx.fillStyle = '#081124';
-    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#1E40AF';
+    ctx.fillRect(padLeft + plotW + 2, lastY - 10, 88, 20);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 10.5px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     const lastDecimals = lastPrice < 5 ? 4 : lastPrice >= 10000 ? 0 : 2;
@@ -360,33 +592,55 @@ export const LiveMarketSection: React.FC = () => {
         minimumFractionDigits: lastDecimals,
         maximumFractionDigits: lastDecimals,
       }),
-      padLeft + plotW + 6,
+      padLeft + plotW + 8,
       lastY
     );
 
-    // Interactive Crosshair on Hover
+    // Interactive Crosshair (crisp dark slate)
     if (hoverIndex !== null && hoverIndex >= 0 && hoverIndex < candles.length) {
       const c = candles[hoverIndex];
       const cx = Math.round(padLeft + hoverIndex * step + step / 2) + 0.5;
       const cy = Math.round(yForPrice(c.close)) + 0.5;
 
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx, padTop);
-      ctx.lineTo(cx, padTop + priceH + (showVolume ? volH + 14 : 0));
+      ctx.lineTo(cx, bottomPlotY);
       ctx.moveTo(padLeft, cy);
       ctx.lineTo(padLeft + plotW, cy);
       ctx.stroke();
       ctx.setLineDash([]);
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#E6B949';
+      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#1E40AF';
       ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
-  }, [candles, sma20, canvasSize, layout, showSma, showVolume, hoverIndex, selectedRange]);
+  }, [
+    candles,
+    sma7,
+    sma25,
+    ema12,
+    boll,
+    rsi,
+    canvasSize,
+    layout,
+    quality,
+    chartStyle,
+    showSma7,
+    showSma25,
+    showEma12,
+    showBollinger,
+    showRsi,
+    showVolume,
+    hoverIndex,
+    selectedRange,
+  ]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (candles.length === 0) return;
@@ -404,12 +658,433 @@ export const LiveMarketSection: React.FC = () => {
     setHoverIndex(idx);
   };
 
-  const selectedQuote = quotes.find((q) => q.symbol === selectedSymbol) ?? null;
+  const handleWheelZoom = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (allCandles.length < 24) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 16 : -16;
+    setVisibleCount((prev) => Math.max(24, Math.min(allCandles.length || 180, prev + delta)));
+  };
+
+  const filteredQuotes = useMemo(() => {
+    return quotes.filter((q) => {
+      if (tableCategory !== 'all' && q.category !== tableCategory) return false;
+      if (tableSearch.trim()) {
+        const s = tableSearch.toLowerCase();
+        return (
+          q.name.toLowerCase().includes(s) ||
+          q.symbol.toLowerCase().includes(s) ||
+          CATEGORY_LABELS[q.category].toLowerCase().includes(s)
+        );
+      }
+      return true;
+    });
+  }, [quotes, tableCategory, tableSearch]);
+
+  const chartCard = (
+    <div
+      ref={terminalRef}
+      className={`bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl flex flex-col gap-4 ${
+        isFullscreen
+          ? 'fixed inset-0 z-50 rounded-none border-0 p-4 sm:p-6 bg-[#F8FAFC] overflow-auto'
+          : 'p-4 sm:p-5 lg:p-6'
+      }`}
+    >
+      {/* Top Toolbar */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+            <span className="font-mono">{candlesData?.symbol || selectedSymbol}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {selectedQuote ? CATEGORY_LABELS[selectedQuote.category] : 'Instrument'}
+            </span>
+            {candlesData?.interval && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Bougies {candlesData.interval}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span className="text-[#1E40AF] font-semibold">
+              {quality === '4k' ? '4K Ultra' : '4HD'}
+            </span>
+            {latestRsi !== null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono font-semibold text-violet-700">
+                  RSI(14) {latestRsi.toFixed(1)}
+                </span>
+              </>
+            )}
+          </div>
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] font-display">
+              {candlesData?.name || selectedQuote?.name || selectedSymbol}
+            </h3>
+            {candlesData && (
+              <>
+                <span className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] font-mono tabular-nums">
+                  {formatPrice(candlesData.price, candlesData.currency)}
+                </span>
+                <span
+                  className={`text-sm font-bold font-mono tabular-nums ${
+                    candlesData.change >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                  }`}
+                >
+                  {candlesData.change >= 0 ? '+' : ''}
+                  {candlesData.changePercent.toFixed(2)} %
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {onTradeSymbol && !compactMode && (
+            <button
+              type="button"
+              onClick={() => onTradeSymbol(selectedSymbol)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E40AF] hover:bg-[#1D4ED8] text-white text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Trader cet actif</span>
+            </button>
+          )}
+
+          {/* Range Selector including 15m & resilient 1J */}
+          <div className="flex items-center gap-1 p-1 bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSelectedRange(opt.id)}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedRange === opt.id
+                    ? 'bg-[#1E40AF] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Chart Style */}
+          <div className="flex items-center gap-1 p-1 bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl">
+            {(
+              [
+                { id: 'candles', label: 'Bougies', icon: <CandlestickChart className="w-3.5 h-3.5" /> },
+                { id: 'line', label: 'Ligne', icon: <Activity className="w-3.5 h-3.5" /> },
+                { id: 'area', label: 'Aire', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setChartStyle(s.id)}
+                title={s.label}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  chartStyle === s.id
+                    ? 'bg-[#1E40AF] text-white'
+                    : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+                }`}
+              >
+                {s.icon}
+                <span className="hidden sm:inline">{s.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Quality Toggle */}
+          <div className="flex items-center gap-1 p-1 bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl">
+            <button
+              type="button"
+              onClick={() => setQuality('4hd')}
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap ${
+                quality === '4hd' ? 'bg-[#1E40AF] text-white' : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+              }`}
+            >
+              4HD
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuality('4k')}
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap ${
+                quality === '4k' ? 'bg-[#1E40AF] text-white' : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              4K Ultra
+            </button>
+          </div>
+
+          {/* Fullscreen */}
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((p) => !p)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF] hover:bg-[#EFF6FF] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {isFullscreen ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Réduire</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Plein écran 4K</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Indicators + Zoom Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowSma7((p) => !p)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              showSma7
+                ? 'border-sky-400/60 bg-[#EFF6FF] text-[#1E40AF]'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]'
+            }`}
+          >
+            MM7
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSma25((p) => !p)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              showSma25
+                ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]'
+            }`}
+          >
+            MM25
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowEma12((p) => !p)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              showEma12
+                ? 'border-violet-300 bg-violet-50 text-violet-700'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#475569]'
+            }`}
+          >
+            EMA12
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowBollinger((p) => !p)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              showBollinger
+                ? 'border-sky-300 bg-sky-50 text-sky-700'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#475569]'
+            }`}
+          >
+            Bollinger
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowRsi((p) => !p)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              showRsi
+                ? 'border-purple-300 bg-purple-50 text-purple-700'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#475569]'
+            }`}
+          >
+            RSI 14
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowVolume((p) => !p)}
+            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              showVolume
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]'
+            }`}
+          >
+            Volume
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => Math.max(24, prev - 20))}
+            title="Zoom avant"
+            aria-label="Zoom avant"
+            className="p-1.5 rounded-lg text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => Math.min(allCandles.length || 180, prev + 20))}
+            title="Zoom arrière"
+            aria-label="Zoom arrière"
+            className="p-1.5 rounded-lg text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibleCount(96)}
+            title="Réinitialiser le zoom"
+            aria-label="Réinitialiser le zoom"
+            className="p-1.5 rounded-lg text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Fallback / Last-Session Notice (so 1J never looks broken when market is closed) */}
+      {(candlesData?.fallbackUsed || candlesData?.isStale) && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 flex items-center gap-2 text-[11px] text-amber-800">
+          <Info className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+          <span>
+            {candlesData.fallbackReason ||
+              'Dernière séance boursière disponible affichée'}
+            {candlesData.sessionDate ? ` · Séance du ${candlesData.sessionDate}` : ''}
+          </span>
+        </div>
+      )}
+
+      {/* OHLC + Market Pressure Bar */}
+      {activeCandle && candlesData && (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-[#475569]">
+            <span className="text-[#64748B]">
+              {new Date(activeCandle.time).toLocaleString('fr-FR', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+            <span>
+              O <strong className="text-[#0F172A]">{formatPrice(activeCandle.open, candlesData.currency)}</strong>
+            </span>
+            <span>
+              H <strong className="text-emerald-700">{formatPrice(activeCandle.high, candlesData.currency)}</strong>
+            </span>
+            <span>
+              B <strong className="text-rose-700">{formatPrice(activeCandle.low, candlesData.currency)}</strong>
+            </span>
+            <span>
+              C <strong className="text-[#0F172A]">{formatPrice(activeCandle.close, candlesData.currency)}</strong>
+            </span>
+            <span>
+              V <strong className="text-[#1E40AF]">{formatVolume(activeCandle.volume)}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5 min-w-[200px]">
+            <span className="text-[11px] text-[#64748B] whitespace-nowrap">
+              {sentiment.label}
+            </span>
+            <div className="w-28 h-2 rounded-full bg-rose-500/40 overflow-hidden flex">
+              <div
+                className="h-full bg-emerald-400 transition-all duration-300"
+                style={{ width: `${sentiment.bullishPct}%` }}
+              />
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-emerald-700">
+              {sentiment.bullishPct}%
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Main Chart Canvas */}
+      <div
+        ref={containerRef}
+        className="relative w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC]"
+      >
+        {candlesLoading && candles.length === 0 ? (
+          <div className="h-[460px] flex flex-col items-center justify-center gap-3 text-[#64748B]">
+            <BarChart3 className="w-8 h-8 text-[#1E40AF]" />
+            <p className="text-xs">Chargement du graphique boursier en 4K Ultra...</p>
+          </div>
+        ) : candlesError ? (
+          <div className="h-[400px] flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <AlertTriangle className="w-7 h-7 text-amber-800" />
+            <p className="text-sm font-semibold text-[#0F172A]">Cotations temporairement indisponibles</p>
+            <p className="text-xs text-[#64748B] max-w-md">{candlesError}</p>
+            <button
+              type="button"
+              onClick={() => void loadCandles(selectedSymbol, selectedRange)}
+              className="px-4 py-2 rounded-xl bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+            >
+              Réessayer
+            </button>
+          </div>
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onMouseMove={handleMouseMove}
+            onMouseLeave={() => setHoverIndex(null)}
+            onWheel={handleWheelZoom}
+            className="block w-full cursor-crosshair"
+          />
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+        <span>{quotesSource || candlesData?.source || 'Source boursière en direct'}</span>
+        <span>
+          Cours indicatifs réels · Molette pour zoomer · {allCandles.length} bougies chargées
+        </span>
+      </div>
+    </div>
+  );
+
+  if (compactMode) {
+    return (
+      <div className="space-y-4">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {quotes.map((q) => {
+            const isUp = q.change >= 0;
+            const active = q.symbol === selectedSymbol;
+            return (
+              <button
+                key={q.symbol}
+                type="button"
+                onClick={() => setSelectedSymbol(q.symbol)}
+                className={`text-left rounded-xl px-3 py-2 border transition-colors cursor-pointer shrink-0 min-w-[128px] ${
+                  active
+                    ? 'bg-[#F1F5F9] border-[#BFDBFE]'
+                    : 'bg-[#FFFFFF] border-[#E2E8F0] hover:border-[#CBD5E1]'
+                }`}
+              >
+                <p className="text-[11px] font-semibold text-[#475569] truncate">{q.name}</p>
+                <p className="text-xs font-bold text-[#0F172A] font-mono tabular-nums mt-0.5">
+                  {formatPrice(q.price, q.currency)}
+                </p>
+                <p
+                  className={`text-[10px] font-mono tabular-nums font-semibold ${
+                    isUp ? 'text-emerald-700' : 'text-rose-700'
+                  }`}
+                >
+                  {isUp ? '+' : ''}
+                  {q.changePercent.toFixed(2)} %
+                </p>
+              </button>
+            );
+          })}
+        </div>
+        {chartCard}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      {/* Bespoke HD Trading Room Banner */}
-      <div className="relative rounded-2xl overflow-hidden border border-white/10 min-h-[150px] flex items-end bg-[#071124]">
+      {/* Banner */}
+      <div className="relative rounded-2xl overflow-hidden border border-[#E2E8F0] min-h-[160px] flex items-end bg-[#0F172A]">
         {!bannerFailed && (
           <img
             src={MARKET_BANNER_IMAGE_URL}
@@ -419,51 +1094,63 @@ export const LiveMarketSection: React.FC = () => {
             className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#050B18]/95 via-[#050B18]/80 to-[#050B18]/35" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/92 via-[#0F172A]/75 to-[#0F172A]/35" />
         <div className="relative z-10 p-6 w-full flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <p className="text-xs font-semibold text-[#E6B949]">
-              Marchés internationaux · Chandeliers HD
+          <div className="space-y-1 max-w-2xl">
+            <p className="text-xs font-semibold text-blue-200">
+              16 actifs mondiaux · Chandeliers, Ligne, Aire, Bollinger &amp; RSI(14)
             </p>
             <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight font-display">
-              Terminal boursier en direct
+              Terminal Boursier 4K Ultra
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Cours réels relayés via notre passerelle serveur (Or, EUR/USD, S&amp;P 500, Nasdaq 100, crypto et actions majeures). Actualisation automatique toutes les 30 secondes.
+            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+              Consultez les graphiques professionnels multi-unités (15m, 1J, 5J, 1M, 6M, 1A) et ouvrez directement vos ordres dans l’Espace Trading IA.
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={refreshing}
-            onClick={() => {
-              void loadQuotes(true);
-              void loadCandles(selectedSymbol, selectedRange);
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0D1A34]/90 border border-[#E6B949]/35 text-[#E6B949] text-xs font-semibold hover:bg-[#14274E] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Actualiser les cours</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onTradeSymbol && (
+              <button
+                type="button"
+                onClick={() => onTradeSymbol(selectedSymbol)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1E40AF] hover:bg-[#1D4ED8] text-white text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>Ouvrir Trading IA</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => {
+                void loadQuotes(true);
+                void loadCandles(selectedSymbol, selectedRange);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFFFFF] border border-[#BFDBFE] text-[#1E40AF] text-xs font-semibold hover:bg-[#DBEAFE] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>Actualiser</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Live Watchlist Strip */}
+      {/* Horizontal Scroll Instrument Strip (16 instruments) */}
       {quotesError && quotes.length === 0 ? (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-950/30 p-5 flex items-start gap-3 text-xs text-amber-100">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex items-start gap-3 text-xs text-amber-800">
+          <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">Flux boursier temporairement inaccessible</p>
-            <p className="text-amber-200/80 mt-0.5">{quotesError}</p>
+            <p className="text-amber-800/80 mt-0.5">{quotesError}</p>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
           {quotesLoading && quotes.length === 0
-            ? Array.from({ length: 9 }).map((_, idx) => (
+            ? Array.from({ length: 8 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-[82px] rounded-xl bg-[#0B152A] border border-white/10 animate-pulse"
+                  className="h-[80px] rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] animate-pulse"
                 />
               ))
             : quotes.map((q) => {
@@ -476,17 +1163,17 @@ export const LiveMarketSection: React.FC = () => {
                     onClick={() => setSelectedSymbol(q.symbol)}
                     className={`text-left rounded-xl p-3 border transition-colors cursor-pointer min-w-0 ${
                       active
-                        ? 'bg-[#12264A] border-[#E6B949]/70'
-                        : 'bg-[#0B152A] border-white/10 hover:border-white/25'
+                        ? 'bg-[#F1F5F9] border-[#BFDBFE]'
+                        : 'bg-[#FFFFFF] border-[#E2E8F0] hover:border-[#CBD5E1]'
                     }`}
                   >
-                    <p className="text-[11px] font-semibold text-slate-300 truncate">{q.name}</p>
-                    <p className="text-xs font-extrabold text-white font-mono tabular-nums mt-1 truncate">
+                    <p className="text-[11px] font-semibold text-[#475569] truncate">{q.name}</p>
+                    <p className="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums mt-1 truncate">
                       {formatPrice(q.price, q.currency)}
                     </p>
                     <p
                       className={`text-[11px] font-mono tabular-nums font-semibold flex items-center gap-0.5 mt-0.5 ${
-                        isUp ? 'text-emerald-400' : 'text-rose-400'
+                        isUp ? 'text-emerald-700' : 'text-rose-700'
                       }`}
                     >
                       {isUp ? (
@@ -505,155 +1192,143 @@ export const LiveMarketSection: React.FC = () => {
         </div>
       )}
 
-      {/* Main HD Candlestick Terminal */}
-      <div className="bg-[#0B152A] border border-white/10 rounded-2xl p-5 lg:p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span>{candlesData?.symbol || selectedSymbol}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {selectedQuote ? CATEGORY_LABELS[selectedQuote.category] : 'Instrument'}
-              </span>
-              {candlesData?.interval && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>Unité {candlesData.interval}</span>
-                </>
-              )}
-            </div>
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h3 className="text-lg sm:text-xl font-extrabold text-white font-display">
-                {candlesData?.name || selectedQuote?.name || selectedSymbol}
-              </h3>
-              {candlesData && (
-                <>
-                  <span className="text-xl sm:text-2xl font-extrabold text-white font-mono tabular-nums">
-                    {formatPrice(candlesData.price, candlesData.currency)}
-                  </span>
-                  <span
-                    className={`text-sm font-bold font-mono tabular-nums ${
-                      candlesData.change >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                    }`}
-                  >
-                    {candlesData.change >= 0 ? '+' : ''}
-                    {candlesData.changePercent.toFixed(2)} %
-                  </span>
-                </>
-              )}
-            </div>
+      {/* Main Chart */}
+      {chartCard}
+
+      {/* Full-Width Markets Table */}
+      <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 lg:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-[#0F172A] tracking-tight">
+              Tableau élargi des cotations ({quotes.length} actifs)
+            </h3>
+            <p className="text-xs text-[#64748B] mt-0.5">
+              Cliquez sur un actif pour afficher son graphique 4K ou le trader directement
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-[#070E1F] border border-white/10 rounded-xl">
-              {RANGE_OPTIONS.map((opt) => (
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
+                placeholder="Rechercher un actif..."
+                className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl pl-8 pr-3 py-2 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#BFDBFE] w-52"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl">
+              {(
+                [
+                  { id: 'all', label: 'Tout' },
+                  { id: 'commodity', label: 'Matières' },
+                  { id: 'forex', label: 'Devises' },
+                  { id: 'index', label: 'Indices' },
+                  { id: 'crypto', label: 'Crypto' },
+                  { id: 'equity', label: 'Actions' },
+                ] as const
+              ).map((cat) => (
                 <button
-                  key={opt.id}
+                  key={cat.id}
                   type="button"
-                  onClick={() => setSelectedRange(opt.id)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    selectedRange === opt.id
-                      ? 'bg-[#E6B949] text-[#081124]'
-                      : 'text-slate-400 hover:text-white'
+                  onClick={() => setTableCategory(cat.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    tableCategory === cat.id
+                      ? 'bg-[#1E40AF] text-white'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
                   }`}
                 >
-                  {opt.label}
+                  {cat.label}
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowSma((p) => !p)}
-              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                showSma
-                  ? 'border-[#E6B949]/60 bg-[#E6B949]/15 text-[#E6B949]'
-                  : 'border-white/10 bg-[#070E1F] text-slate-400'
-              }`}
-            >
-              MM20
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowVolume((p) => !p)}
-              className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                showVolume
-                  ? 'border-sky-400/50 bg-sky-500/15 text-sky-300'
-                  : 'border-white/10 bg-[#070E1F] text-slate-400'
-              }`}
-            >
-              Volume
-            </button>
           </div>
         </div>
 
-        {/* Live OHLC Readout */}
-        {activeCandle && candlesData && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] font-mono tabular-nums text-slate-300 pt-1 border-t border-white/10">
-            <span className="text-slate-400">
-              {new Date(activeCandle.time).toLocaleString('fr-FR', {
-                day: '2-digit',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[820px]">
+            <thead>
+              <tr className="border-b border-[#E2E8F0] text-[11px] font-semibold text-[#64748B]">
+                <th className="py-3 pr-4">Instrument</th>
+                <th className="py-3 px-4">Catégorie</th>
+                <th className="py-3 px-4 text-right">Prix actuel</th>
+                <th className="py-3 px-4 text-right">Variation</th>
+                <th className="py-3 px-4 text-right">Haut</th>
+                <th className="py-3 px-4 text-right">Bas</th>
+                <th className="py-3 px-4 text-right">Volume</th>
+                {onTradeSymbol && <th className="py-3 pl-4 text-right">Action</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0] text-xs">
+              {filteredQuotes.map((q) => {
+                const isUp = q.change >= 0;
+                const active = q.symbol === selectedSymbol;
+                return (
+                  <tr
+                    key={q.symbol}
+                    onClick={() => {
+                      setSelectedSymbol(q.symbol);
+                      terminalRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }}
+                    className={`cursor-pointer transition-colors ${
+                      active ? 'bg-[#F1F5F9]' : 'hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <td className="py-3.5 pr-4 whitespace-nowrap">
+                      <span className="font-bold text-[#0F172A] block">{q.name}</span>
+                      <span className="text-[11px] font-mono text-[#64748B]">{q.symbol}</span>
+                    </td>
+                    <td className="py-3.5 px-4 text-[#475569] whitespace-nowrap">
+                      {CATEGORY_LABELS[q.category]}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#0F172A] whitespace-nowrap">
+                      {formatPrice(q.price, q.currency)}
+                    </td>
+                    <td
+                      className={`py-3.5 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                        isUp ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {isUp ? '+' : ''}
+                      {q.changePercent.toFixed(2)} %
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-emerald-700 whitespace-nowrap">
+                      {formatPrice(q.dayHigh, q.currency)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-rose-700 whitespace-nowrap">
+                      {formatPrice(q.dayLow, q.currency)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#1E40AF] whitespace-nowrap">
+                      {formatVolume(q.volume)}
+                    </td>
+                    {onTradeSymbol && (
+                      <td className="py-3.5 pl-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTradeSymbol(q.symbol);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] hover:bg-[#1E40AF] hover:text-white font-bold text-[11px] transition-colors cursor-pointer"
+                        >
+                          Trader
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                );
               })}
-            </span>
-            <span>
-              Ouv. <strong className="text-white">{formatPrice(activeCandle.open, candlesData.currency)}</strong>
-            </span>
-            <span>
-              Haut <strong className="text-emerald-400">{formatPrice(activeCandle.high, candlesData.currency)}</strong>
-            </span>
-            <span>
-              Bas <strong className="text-rose-400">{formatPrice(activeCandle.low, candlesData.currency)}</strong>
-            </span>
-            <span>
-              Clôt. <strong className="text-white">{formatPrice(activeCandle.close, candlesData.currency)}</strong>
-            </span>
-            <span>
-              Vol. <strong className="text-sky-300">{formatVolume(activeCandle.volume)}</strong>
-            </span>
-          </div>
-        )}
-
-        {/* HD Canvas Viewport */}
-        <div
-          ref={containerRef}
-          className="relative w-full rounded-xl overflow-hidden border border-white/10 bg-[#040914]"
-        >
-          {candlesLoading && candles.length === 0 ? (
-            <div className="h-[380px] flex flex-col items-center justify-center gap-3 text-slate-400">
-              <BarChart3 className="w-7 h-7 text-[#E6B949]" />
-              <p className="text-xs">Chargement des cotations réelles en haute résolution...</p>
-            </div>
-          ) : candlesError ? (
-            <div className="h-[340px] flex flex-col items-center justify-center gap-3 px-6 text-center">
-              <AlertTriangle className="w-7 h-7 text-amber-400" />
-              <p className="text-sm font-semibold text-white">Cotations indisponibles</p>
-              <p className="text-xs text-slate-400 max-w-md">{candlesError}</p>
-              <button
-                type="button"
-                onClick={() => void loadCandles(selectedSymbol, selectedRange)}
-                className="px-4 py-2 rounded-xl bg-[#E6B949] text-[#081124] text-xs font-bold cursor-pointer"
-              >
-                Réessayer
-              </button>
-            </div>
-          ) : (
-            <canvas
-              ref={canvasRef}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={() => setHoverIndex(null)}
-              className="block w-full cursor-crosshair"
-            />
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span>{quotesSource || candlesData?.source || 'Source boursière en direct'}</span>
-          <span>
-            Données fournies à titre purement informatif (aucun conseil en investissement).
-          </span>
+              {filteredQuotes.length === 0 && (
+                <tr>
+                  <td colSpan={onTradeSymbol ? 8 : 7} className="py-8 text-center text-[#64748B] text-xs">
+                    Aucun instrument ne correspond à votre filtre.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

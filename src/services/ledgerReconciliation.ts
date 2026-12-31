@@ -161,7 +161,7 @@ export function buildFinancialStatementText(
 
   const lines = [
     '====================================================================',
-    'KORACAPITAL CEMAC — ATTESTATION ET RELEVÉ DOUBLE PORTEFEUILLE (XAF)',
+    'KORACAPITAL — ATTESTATION ET RELEVÉ DOUBLE PORTEFEUILLE (XAF)',
     '====================================================================',
     `Date d'édition             : ${nowStr}`,
     `Titulaire                  : ${profile.displayName}`,

@@ -1,9 +1,12 @@
 import {
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   increment,
   runTransaction,
   serverTimestamp,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -12,25 +15,31 @@ import {
   generateReference,
   getDepositBalance,
   getWithdrawBalance,
+  MIN_DEPOSIT_FCFA,
   MOBILE_OPERATORS,
+  WELCOME_BONUS_FCFA,
 } from '../constants/koraData';
 import { CommunityProof, CommunityProofStatus, DepositRequest, ProofAiAudit } from '../types/kora';
 import { requestAiProofPreAudit } from './communityService';
 
 /**
  * Approves a pending deposit request atomically and credits the user's Deposit Wallet ONLY.
+ * On a user's very first verified deposit (>= 3 500 FCFA), automatically credits a one-time
+ * locked 500 FCFA welcome bonus into depositBalance (non-withdrawable directly).
  */
 export async function approveDepositRequest(params: {
   request: DepositRequest;
   adminEmail: string;
   adminNote: string;
-}): Promise<void> {
-  const { request, adminEmail, adminNote } = params;
+  grantWelcomeBonus?: boolean;
+}): Promise<{ bonusApplied: number }> {
+  const { request, adminEmail, adminNote, grantWelcomeBonus = true } = params;
   const reqRef = doc(db, 'depositRequests', request.id);
   const userRef = doc(db, 'users', request.userId);
   const txRef = doc(collection(db, 'transactions'));
   const cleanNote = adminNote.trim().slice(0, 300);
   const opLabel = MOBILE_OPERATORS[request.operator]?.name || request.operator;
+  let bonusApplied = 0;
 
   try {
     await runTransaction(db, async (tx) => {
@@ -45,43 +54,69 @@ export async function approveDepositRequest(params: {
         throw new Error('Profil utilisateur introuvable.');
       }
 
+      const userData = userSnap.data();
       const currentDepositBal = getDepositBalance({
-        depositBalance: typeof userSnap.data().depositBalance === 'number' ? userSnap.data().depositBalance : 0,
+        depositBalance: typeof userData.depositBalance === 'number' ? userData.depositBalance : 0,
       });
+      const currentTotalDeposited = typeof userData.totalDeposited === 'number' ? userData.totalDeposited : 0;
+      const alreadyClaimed = userData.welcomeBonusClaimed === true;
+      const eligibleForBonus =
+        grantWelcomeBonus &&
+        !alreadyClaimed &&
+        currentTotalDeposited === 0 &&
+        request.amount >= MIN_DEPOSIT_FCFA;
 
-      tx.update(userRef, {
-        depositBalance: currentDepositBal + request.amount,
+      bonusApplied = eligibleForBonus ? WELCOME_BONUS_FCFA : 0;
+
+      const userUpdate: Record<string, unknown> = {
+        depositBalance: currentDepositBal + request.amount + bonusApplied,
         totalDeposited: increment(request.amount),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (bonusApplied > 0) {
+        userUpdate.welcomeBonusClaimed = true;
+      }
+
+      tx.update(userRef, userUpdate);
 
       tx.update(reqRef, {
         status: 'approved',
-        adminNote: cleanNote,
+        adminNote: (
+          bonusApplied > 0
+            ? `${cleanNote ? `${cleanNote} · ` : ''}Bonus bienvenue +${bonusApplied} FCFA appliqué`
+            : cleanNote
+        ).slice(0, 300),
         reviewedBy: adminEmail.trim().slice(0, 160),
         updatedAt: serverTimestamp(),
         reviewedAt: serverTimestamp(),
       });
 
+      const txDesc =
+        bonusApplied > 0
+          ? `Dépôt validé ${opLabel} (réf. ${request.paymentReference}) + bonus bienvenue ${bonusApplied} FCFA verrouillé`
+          : `Dépôt validé ${opLabel} (réf. ${request.paymentReference}) · Portefeuille Dépôt`;
+
       tx.set(txRef, {
         userId: request.userId,
         type: 'deposit',
-        amountGross: request.amount,
+        amountGross: request.amount + bonusApplied,
         feeAmount: 0,
-        amountNet: request.amount,
+        amountNet: request.amount + bonusApplied,
         operator: opLabel.slice(0, 32),
         phoneNumber: request.phoneNumber,
         reference: generateReference('DEP'),
         status: 'completed',
-        description: `Dépôt validé ${opLabel} (réf. ${request.paymentReference}) · Portefeuille Dépôt`.slice(0, 200),
+        description: txDesc.slice(0, 200),
         createdAt: serverTimestamp(),
       });
     });
+    return { bonusApplied };
   } catch (err) {
     if (err instanceof Error && (err.message.includes('déjà été traitée') || err.message.includes('introuvable'))) {
       throw err;
     }
     handleFirestoreError(err, OperationType.WRITE, `depositRequests/${request.id}`);
+    return { bonusApplied: 0 };
   }
 }
 
@@ -215,19 +250,53 @@ export async function moderateCommunityProof(params: {
   status: CommunityProofStatus;
   moderationNote: string;
   adminEmail: string;
+  proof?: CommunityProof;
 }): Promise<void> {
-  const { proofId, status, moderationNote, adminEmail } = params;
+  const { proofId, status, moderationNote, proof } = params;
   const cleanNote = moderationNote.trim().slice(0, 300);
 
   try {
     await updateDoc(doc(db, 'communityProofs', proofId), {
       status,
       moderationNote: cleanNote,
-      moderatedBy: adminEmail.trim().slice(0, 160),
+      moderatedBy: 'Modérateur vérifié',
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communityProofs/${proofId}`);
+  }
+
+  // Keep anonymized publicVerifiedProofs strictly synchronized with admin approval decisions
+  const publicRef = doc(db, 'publicVerifiedProofs', proofId);
+  try {
+    if (status === 'approved' && proof) {
+      const existingPub = await getDoc(publicRef);
+      const quoteRaw = (proof.testimonialQuote || proof.caption || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+      const payload: Record<string, unknown> = {
+        displayNameShort: proof.displayNameShort.slice(0, 40),
+        countryCode: proof.countryCode,
+        operator: proof.operator,
+        maskedPhone: proof.maskedPhone.slice(0, 24),
+        proofKind: proof.proofKind === 'investment' ? 'investment' : 'withdrawal',
+        amountNet: proof.amountNet,
+        createdAt: existingPub.exists() ? existingPub.data().createdAt : serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (proof.planName && proof.planName.trim()) {
+        payload.planName = proof.planName.trim().slice(0, 60);
+      }
+      if (quoteRaw) {
+        payload.testimonialQuote = quoteRaw;
+      }
+      await setDoc(publicRef, payload);
+    } else if (status !== 'approved') {
+      const existingPub = await getDoc(publicRef);
+      if (existingPub.exists()) {
+        await deleteDoc(publicRef);
+      }
+    }
+  } catch {
+    // Non-fatal mirror error: moderation decision on communityProofs already succeeded.
   }
 }
 

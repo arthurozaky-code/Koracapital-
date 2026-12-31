@@ -70,18 +70,18 @@ function statusLabel(status: string): string {
 
 function statusBadge(status: string, credited: boolean): { label: string; cls: string } {
   if (status === 'SUCCESS' && credited) {
-    return { label: 'Crédité', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' };
+    return { label: 'Crédité', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
   }
   if (status === 'SUCCESS') {
-    return { label: 'Confirmé · Vérification en cours', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/30' };
+    return { label: 'Confirmé · Vérification en cours', cls: 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]' };
   }
   if (status === 'FAILED') {
-    return { label: 'Échec', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/30' };
+    return { label: 'Échec', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
   }
   if (status === 'CANCELLED') {
-    return { label: 'Annulé', cls: 'bg-slate-500/20 text-slate-300 border-slate-400/30' };
+    return { label: 'Annulé', cls: 'bg-slate-500/20 text-[#475569] border-slate-400/30' };
   }
-  return { label: 'En attente', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/30' };
+  return { label: 'En attente', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
 }
 
 export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
@@ -345,14 +345,14 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
       <div
         className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 text-xs ${
           saspayConfig.isConfigured
-            ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-100'
-            : 'bg-amber-500/10 border-amber-400/30 text-amber-100'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+            : 'bg-amber-50 border-amber-200 text-amber-800'
         }`}
       >
         <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-[#E6B949]" />
+          <ShieldCheck className="w-4 h-4 shrink-0 text-[#1E40AF]" />
           <div>
-            <p className="font-bold text-white">
+            <p className="font-bold text-[#0F172A]">
               {saspayConfig.isConfigured
                 ? 'Paiement en ligne sécurisé disponible'
                 : 'Service temporairement indisponible — utilisez le dépôt avec référence'}
@@ -366,7 +366,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
           <button
             type="button"
             onClick={onSwitchToManual}
-            className="px-3 py-1.5 rounded-lg bg-[#E6B949] text-[#081124] font-bold text-[11px] cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-[#1E40AF] text-white font-bold text-[11px] cursor-pointer"
           >
             Dépôt avec référence
           </button>
@@ -374,14 +374,14 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
       </div>
 
       {/* Flow Selector */}
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#070E1F] border border-white/10">
+      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0]">
         <button
           type="button"
           onClick={() => setFlow('softpay')}
           className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
             flow === 'softpay'
-              ? 'bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124]'
-              : 'text-slate-300 hover:bg-white/5'
+              ? 'bg-[#1E40AF] text-white'
+              : 'text-[#475569] hover:bg-[#F8FAFC]'
           }`}
         >
           <Smartphone className="w-4 h-4" />
@@ -392,8 +392,8 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
           onClick={() => setFlow('checkout')}
           className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
             flow === 'checkout'
-              ? 'bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124]'
-              : 'text-slate-300 hover:bg-white/5'
+              ? 'bg-[#1E40AF] text-white'
+              : 'text-[#475569] hover:bg-[#F8FAFC]'
           }`}
         >
           <CreditCard className="w-4 h-4" />
@@ -405,7 +405,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="online-pay-amount" className="text-xs font-semibold text-slate-300">
+            <label htmlFor="online-pay-amount" className="text-xs font-semibold text-[#475569]">
               Montant du dépôt (min. {formatFCFA(MIN_DEPOSIT_FCFA)})
             </label>
             <input
@@ -415,13 +415,13 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
               step="100"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#070E1F] border border-white/15 text-sm text-white font-mono tabular-nums focus:outline-none focus:border-[#E6B949]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] text-sm text-[#0F172A] font-mono tabular-nums focus:outline-none focus:border-[#BFDBFE]"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="online-pay-phone" className="text-xs font-semibold text-slate-300">
+            <label htmlFor="online-pay-phone" className="text-xs font-semibold text-[#475569]">
               Téléphone ({countryInfo.name})
             </label>
             <input
@@ -430,7 +430,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+2376XXXXXXXX"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#070E1F] border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#E6B949]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] text-sm text-[#0F172A] font-mono focus:outline-none focus:border-[#BFDBFE]"
               required={flow === 'softpay'}
             />
           </div>
@@ -439,14 +439,14 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
         {flow === 'softpay' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label htmlFor="online-pay-network" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="online-pay-network" className="text-xs font-semibold text-[#475569]">
                 Opérateur Mobile Money
               </label>
               <select
                 id="online-pay-network"
                 value={networkCode}
                 onChange={(e) => setNetworkCode(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#070E1F] border border-white/15 text-sm text-white focus:outline-none focus:border-[#E6B949]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
                 required
               >
                 {networkOptions.map((n) => (
@@ -458,7 +458,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="online-pay-pre-otp" className="text-xs font-semibold text-slate-300">
+              <label htmlFor="online-pay-pre-otp" className="text-xs font-semibold text-[#475569]">
                 Code de confirmation (OTP) préalable (optionnel)
               </label>
               <input
@@ -467,20 +467,20 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
                 value={preOtp}
                 onChange={(e) => setPreOtp(e.target.value)}
                 placeholder="Laisser vide si non demandé"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#070E1F] border border-white/15 text-sm text-white font-mono focus:outline-none focus:border-[#E6B949]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] text-sm text-[#0F172A] font-mono focus:outline-none focus:border-[#BFDBFE]"
               />
             </div>
           </div>
         )}
 
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-[#64748B]">
           Aucun solde n’est crédité tant que le paiement n’est pas confirmé. Les opérations en attente sont automatiquement contrôlées après validation.
         </p>
 
         <button
           type="submit"
           disabled={busy || !saspayConfig.isConfigured}
-          className="w-full py-3 rounded-xl bg-gradient-to-r from-[#16A34A] to-[#15803D] text-white font-bold text-sm hover:brightness-110 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-bold text-sm hover:brightness-110 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {busy
             ? 'Initialisation du paiement...'
@@ -492,14 +492,14 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
 
       {/* Latest Payment Response Box */}
       {lastResult && (
-        <div className="rounded-xl bg-[#070E1F] border border-white/15 p-4 space-y-3 text-xs">
+        <div className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-bold text-white">
-                Référence : <span className="font-mono text-[#E6B949]">{lastResult.id || '—'}</span>
+              <p className="font-bold text-[#0F172A]">
+                Référence : <span className="font-mono text-[#1E40AF]">{lastResult.id || '—'}</span>
               </p>
-              <p className="text-slate-400 mt-0.5">
-                Statut : <strong className="text-white">{statusLabel(lastResult.status)}</strong> · Montant : {lastResult.amount || '—'} {lastResult.currency || 'XAF'}
+              <p className="text-[#64748B] mt-0.5">
+                Statut : <strong className="text-[#0F172A]">{statusLabel(lastResult.status)}</strong> · Montant : {lastResult.amount || '—'} {lastResult.currency || 'XAF'}
               </p>
             </div>
           </div>
@@ -510,7 +510,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
                 href={lastResult.checkout_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#E6B949] text-[#081124] font-bold text-xs hover:brightness-105"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1E40AF] text-white font-bold text-xs hover:brightness-105"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>Ouvrir la page de paiement sécurisée</span>
@@ -519,20 +519,20 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
           )}
 
           {lastResult.id && lastResult.status === 'PENDING' && (
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
-              <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0]">
+              <KeyRound className="w-3.5 h-3.5 text-[#64748B]" />
               <input
                 type="text"
                 value={postOtp}
                 onChange={(e) => setPostOtp(e.target.value)}
                 placeholder="Code de confirmation (OTP)"
-                className="px-3 py-1.5 rounded-lg bg-[#0B152A] border border-white/15 text-xs text-white font-mono focus:outline-none focus:border-[#E6B949]"
+                className="px-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E2E8F0] text-xs text-[#0F172A] font-mono focus:outline-none focus:border-[#BFDBFE]"
               />
               <button
                 type="button"
                 disabled={busyPaymentId === lastResult.id}
                 onClick={() => void handleConfirmPostOtp(lastResult.id)}
-                className="px-3 py-1.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/10 text-white font-semibold text-xs cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#0F172A] font-semibold text-xs cursor-pointer disabled:opacity-50"
               >
                 Confirmer le code
               </button>
@@ -543,8 +543,8 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
 
       {/* User's Payment History */}
       {visiblePayments.length > 0 && (
-        <div className="space-y-3 pt-2 border-t border-white/10">
-          <h4 className="text-sm font-bold text-white">Mes paiements en ligne ({visiblePayments.length})</h4>
+        <div className="space-y-3 pt-2 border-t border-[#E2E8F0]">
+          <h4 className="text-sm font-bold text-[#0F172A]">Mes paiements en ligne ({visiblePayments.length})</h4>
           <div className="space-y-2.5">
             {visiblePayments.map((p) => {
               const badge = statusBadge(p.status, p.credited);
@@ -552,19 +552,19 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
               return (
                 <div
                   key={p.id}
-                  className="rounded-xl bg-[#070E1F] border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-bold text-white">{p.paymentId}</span>
+                      <span className="font-mono font-bold text-[#0F172A]">{p.paymentId}</span>
                       <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${badge.cls}`}>
                         {badge.label}
                       </span>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] text-[#64748B]">
                         {p.flowType === 'checkout' ? 'Page sécurisée' : 'Mobile Money'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 font-mono">
+                    <p className="text-[11px] text-[#64748B] font-mono">
                       Montant : {p.amount} {p.currency}
                     </p>
                   </div>
@@ -575,7 +575,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
                         href={p.checkoutUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E6B949]/15 border border-[#E6B949]/40 text-[#E6B949] font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] font-semibold"
                       >
                         <ExternalLink className="w-3 h-3" />
                         <span>Payer</span>
@@ -586,7 +586,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleVerify(p)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 font-semibold cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] font-semibold cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw className={`w-3 h-3 ${isBusy ? 'animate-spin' : ''}`} />
                         <span>Vérifier le paiement</span>
@@ -597,7 +597,7 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleRetry(p)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 font-semibold cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold cursor-pointer disabled:opacity-50"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Relancer</span>
@@ -608,14 +608,14 @@ export const SasPayDepositPanel: React.FC<SasPayDepositPanelProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleCancel(p.paymentId)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-300 font-semibold cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold cursor-pointer disabled:opacity-50"
                       >
                         <XCircle className="w-3 h-3" />
                         <span>Annuler</span>
                       </button>
                     )}
                     {p.credited && (
-                      <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>Crédité</span>
                       </span>

@@ -17,6 +17,7 @@ import {
   SasPaySettings,
 } from '../types/enterprise';
 import { CemacCountryCode } from '../types/kora';
+import { secureUuid } from '../utils/cryptoRandom';
 
 export interface SasPayApiResponsePayload {
   id: string;
@@ -59,10 +60,7 @@ export function formatSasPayDecimal(amount: number | string): string {
 }
 
 export function generateIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `kc-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  return secureUuid();
 }
 
 export function isSafeHttpsCheckoutUrl(url?: string): boolean {
@@ -155,17 +153,19 @@ export async function initiateSoftpayDeposit(params: {
   idempotencyKey: string;
   amount: number;
   currency: string;
-  country: CemacCountryCode;
+  country: string;
   network: string;
   phone: string;
   email: string;
   feeChargeMode: SasPayFeeChargeMode;
   otp?: string;
+  purpose?: 'standard' | 'trading';
 }): Promise<SasPayApiResponsePayload> {
   const parts = params.userName.trim().split(/\s+/);
   const firstName = parts[0] || 'Client';
   const lastName = parts.slice(1).join(' ') || firstName;
   const amountStr = formatSasPayDecimal(params.amount);
+  const isTrading = params.purpose === 'trading';
 
   const response = await authFetchJson<SasPayApiResponsePayload>('/api/saspay/softpay', {
     method: 'POST',
@@ -179,8 +179,11 @@ export async function initiateSoftpayDeposit(params: {
       country: params.country,
       network: params.network,
       fee_charge_mode: params.feeChargeMode,
+      purpose: isTrading ? 'trading' : 'standard',
       otp: params.otp || undefined,
-      description: `Dépôt Portefeuille KoraCapital (${amountStr} ${params.currency})`,
+      description: isTrading
+        ? `Recharge Portefeuille Trading KoraCapital (${amountStr} ${params.currency})`
+        : `Dépôt Portefeuille KoraCapital (${amountStr} ${params.currency})`,
       customer: {
         email: params.email,
         first_name: firstName,
@@ -227,13 +230,15 @@ export async function initiateHostedCheckoutDeposit(params: {
   userName: string;
   amount: number;
   currency: string;
-  country: CemacCountryCode;
+  country: string;
   phone: string;
   email: string;
   feeChargeMode: SasPayFeeChargeMode;
+  purpose?: 'standard' | 'trading';
 }): Promise<SasPayApiResponsePayload> {
   const idempotencyKey = generateIdempotencyKey();
   const amountStr = formatSasPayDecimal(params.amount);
+  const isTrading = params.purpose === 'trading';
 
   const response = await authFetchJson<SasPayApiResponsePayload>('/api/saspay/checkout-sessions', {
     method: 'POST',
@@ -245,7 +250,10 @@ export async function initiateHostedCheckoutDeposit(params: {
       customer_name: params.userName,
       customer_phone: params.phone,
       fee_charge_mode: params.feeChargeMode,
-      description: `Dépôt Portefeuille KoraCapital (${amountStr} ${params.currency})`,
+      purpose: isTrading ? 'trading' : 'standard',
+      description: isTrading
+        ? `Recharge Portefeuille Trading KoraCapital (${amountStr} ${params.currency})`
+        : `Dépôt Portefeuille KoraCapital (${amountStr} ${params.currency})`,
     }),
   });
 

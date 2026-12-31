@@ -28,16 +28,15 @@ import {
   StaffGroup,
   UserProfile,
 } from '../types/kora';
+import { issueEmployeeInviteCode } from './employeeOpsService';
+import { makeSecureId } from '../utils/cryptoRandom';
 
 function cleanText(raw: string, maxLen: number): string {
   return raw.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
 }
 
 function makeAlertId(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+  return makeSecureId(prefix, 6);
 }
 
 /**
@@ -177,10 +176,7 @@ export async function createEmployeeClientGroup(params: {
     );
   }
 
-  const groupId = `GRP-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+  const groupId = makeSecureId('GRP', 6);
   const alertId = makeAlertId('ALR-GRP');
 
   const batch = writeBatch(db);
@@ -470,6 +466,24 @@ export async function activateOrNominateEmployee(params: {
         updatedAt: serverTimestamp(),
       });
     });
+
+    // Automatically issue a confidential opaque Employee Team Code if not yet issued
+    if (!alreadyActive) {
+      try {
+        await issueEmployeeInviteCode({
+          employeeUid: targetUser.uid,
+          employeeName: targetUser.displayName,
+          employeeMemberId: targetUser.memberId || assignedNumber,
+          contractNumber: assignedNumber,
+          positionId: position.id,
+          positionTitle: position.title,
+          countryCode: targetUser.countryCode || 'CM',
+          isDirectionCode: false,
+        });
+      } catch {
+        // Non-blocking: Admin can also generate or regenerate the code inside Employee Reports & Codes
+      }
+    }
 
     return assignedNumber;
   } catch (err) {

@@ -14,15 +14,16 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { makeSecureId } from '../utils/cryptoRandom';
 import {
   AMBASSADOR_UNLOCK_QUOTA,
+  generateMemberId,
   generateReference,
   generateReferralCode,
   getCountryByCode,
   getDepositBalance,
   getWithdrawBalance,
-  INVESTMENT_PLANS,
   MIN_DEPOSIT_FCFA,
   MIN_WITHDRAWAL_FCFA,
   MOBILE_OPERATORS,
@@ -30,20 +31,28 @@ import {
   REFERRAL_QUOTA_TIERS,
   WITHDRAWAL_FEE_RATE,
 } from '../constants/koraData';
+import { findGlobalCountry, isValidIsoCountryCode } from '../constants/globalCountries';
+import {
+  registerTeamMemberOnFirstInvestment,
+  verifyEmployeeInviteCode,
+} from './employeeOpsService';
+import { listManagedProducts } from './productCatalogService';
 import {
   CemacCountryCode,
+  DisplayCurrencyCode,
   InvestmentContract,
   InvestmentPlan,
   MobileOperatorId,
   PlanId,
+  PlatformHoliday,
   SupportCategory,
   UserProfile,
 } from '../types/kora';
+import { getWithdrawalWindowStatus } from '../utils/cemacSchedule';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_SINGLE_TX_FCFA = 10_000_000;
 const PHONE_REGEX = /^[+0-9 ]{6,24}$/;
-const VALID_COUNTRIES: CemacCountryCode[] = ['CM', 'GA', 'CG', 'TD', 'CF', 'GQ'];
 const VALID_OPERATORS: MobileOperatorId[] = ['orange', 'mtn', 'airtel', 'moov'];
 
 function sanitizeSingleLine(value: string, maxLen: number): string {
@@ -75,14 +84,70 @@ function validateOperator(operator: MobileOperatorId): MobileOperatorId {
   return operator;
 }
 
+/**
+ * Call an authoritative server financial endpoint first.
+ * Falls back transparently to the rules-guarded client transaction ONLY when the server
+ * reports HTTP 503 with code 'admin_firestore_unavailable' (e.g. before IAM propagation).
+ * Business/validation errors (400/403/404/409/429) always fail closed immediately.
+ */
+const SERVER_FINANCIAL_API_ENABLED = import.meta.env.VITE_SERVER_ADMIN_IAM === 'true';
+
+async function callFinancialApi<T>(
+  endpoint: string,
+  body: Record<string, unknown>
+): Promise<{ fallback: true } | { fallback: false; data: T }> {
+  if (!SERVER_FINANCIAL_API_ENABLED) {
+    return { fallback: true };
+  }
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Connexion requise pour effectuer cette opération.');
+  }
+  let token = '';
+  try {
+    token = await user.getIdToken();
+  } catch {
+    return { fallback: true };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return { fallback: true };
+  }
+
+  const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.status === 503 && payload.code === 'admin_firestore_unavailable') {
+    return { fallback: true };
+  }
+  if (!res.ok) {
+    throw new Error(
+      typeof payload.error === 'string' && payload.error
+        ? payload.error
+        : `Opération refusée (${res.status}).`
+    );
+  }
+  return { fallback: false, data: payload as T };
+}
+
 export interface OnboardingPayload {
   uid: string;
   email: string;
   displayName: string;
-  countryCode: CemacCountryCode;
+  countryCode: string;
+  displayCurrency?: DisplayCurrencyCode;
   phoneNumber: string;
   preferredOperator: MobileOperatorId;
-  referralCodeInput?: string;
+  referralCodeInput: string;
+  employeeTeamCode?: string;
 }
 
 export async function createInvestorProfile(payload: OnboardingPayload): Promise<UserProfile> {
@@ -90,39 +155,101 @@ export async function createInvestorProfile(payload: OnboardingPayload): Promise
   if (cleanName.length < 2) {
     throw new Error('Le nom complet doit contenir au moins 2 caractères.');
   }
-  if (!VALID_COUNTRIES.includes(payload.countryCode)) {
-    throw new Error('Pays CEMAC non pris en charge.');
+  const upperCountry = (payload.countryCode || 'CM').toUpperCase();
+  if (!isValidIsoCountryCode(upperCountry)) {
+    throw new Error('Votre pays n’est pas encore éligible à la plateforme.');
   }
+  const countryMeta = findGlobalCountry(upperCountry);
+  const cleanCurrency: DisplayCurrencyCode = payload.displayCurrency || countryMeta.defaultCurrency || 'XAF';
   const cleanOperator = validateOperator(payload.preferredOperator);
   const cleanPhone = validatePhone(payload.phoneNumber);
-  const ownCode = generateReferralCode(payload.uid);
 
-  let referredByUid: string | undefined;
-  let referredByCode: string | undefined;
+  // Optional referral code verification against official referralDirectory (never blocks organic visitors)
+  const trimmedRef = (payload.referralCodeInput || '').trim().toUpperCase();
+  let referredByUid = '';
+  let referredByCode = '';
   let parentSponsorUid: string | undefined;
   let grandParentSponsorUid: string | undefined;
 
-  const trimmedRef = payload.referralCodeInput?.trim().toUpperCase();
-  if (trimmedRef && /^[A-Z0-9_-]{6,24}$/.test(trimmedRef)) {
+  if (trimmedRef) {
+    if (!/^[A-Z0-9_-]{6,24}$/.test(trimmedRef)) {
+      throw new Error(
+        'Format de code de parrainage invalide (ex. KORA-ABC123). Laissez vide si vous n’avez pas de parrain.'
+      );
+    }
+
     try {
       const refSnap = await getDoc(doc(db, 'referralDirectory', trimmedRef));
-      if (refSnap.exists()) {
-        const refData = refSnap.data();
-        if (refData.ownerUid && refData.ownerUid !== payload.uid) {
-          referredByUid = String(refData.ownerUid);
-          referredByCode = trimmedRef;
-          if (refData.parentSponsorUid && refData.parentSponsorUid !== payload.uid) {
-            parentSponsorUid = String(refData.parentSponsorUid);
-          }
-          if (refData.grandParentSponsorUid && refData.grandParentSponsorUid !== payload.uid) {
-            grandParentSponsorUid = String(refData.grandParentSponsorUid);
-          }
-        }
+      if (!refSnap.exists()) {
+        throw new Error(
+          'Code de parrainage introuvable. Vérifiez le code transmis ou laissez le champ vide.'
+        );
+      }
+      const refData = refSnap.data();
+      const ownerUid = refData.ownerUid ? String(refData.ownerUid) : '';
+      if (!ownerUid || ownerUid === payload.uid) {
+        throw new Error(
+          'Ce code de parrainage ne peut pas être utilisé pour votre propre compte.'
+        );
+      }
+      referredByUid = ownerUid;
+      referredByCode = trimmedRef;
+      if (refData.parentSponsorUid && refData.parentSponsorUid !== payload.uid) {
+        parentSponsorUid = String(refData.parentSponsorUid);
+      }
+      if (refData.grandParentSponsorUid && refData.grandParentSponsorUid !== payload.uid) {
+        grandParentSponsorUid = String(refData.grandParentSponsorUid);
       }
     } catch (error) {
+      if (error instanceof Error && (
+        error.message.includes('Code de parrainage introuvable') ||
+        error.message.includes('ne peut pas être utilisé')
+      )) {
+        throw error;
+      }
       handleFirestoreError(error, OperationType.GET, `referralDirectory/${trimmedRef}`);
     }
   }
+
+  // Optional confidential Employee Team Code (ONLY activated when invited via an official employee link)
+  const rawTeamCode = (payload.employeeTeamCode || '').trim().toUpperCase();
+  let verifiedCode: {
+    codeHash: string;
+    codeMasked: string;
+    kind: 'employee' | 'direction';
+  } | null = null;
+  let teamOwnerUid = '';
+
+  if (rawTeamCode) {
+    const check = await verifyEmployeeInviteCode(rawTeamCode);
+    if (!check.valid || !check.codeHash || !check.codeMasked) {
+      throw new Error(
+        check.error || 'Code d’équipe invalide ou désactivé. Demandez un code actif à un employé officiel KoraCapital.'
+      );
+    }
+
+    // Resolve opaque owner UID strictly for locked attribution (no PII stored or returned to UI)
+    try {
+      const routingSnap = await getDoc(doc(db, 'employeeInviteCodeRouting', check.codeHash));
+      if (routingSnap.exists() && routingSnap.data()?.active === true) {
+        teamOwnerUid = String(routingSnap.data()?.ownerUid || '');
+      }
+    } catch {
+      throw new Error('Impossible de valider le rattachement du code d’équipe.');
+    }
+    if (!teamOwnerUid) {
+      throw new Error('Ce code d’équipe n’est plus actif. Contactez l’employé officiel ou la Direction.');
+    }
+
+    verifiedCode = {
+      codeHash: check.codeHash,
+      codeMasked: check.codeMasked,
+      kind: check.kind === 'direction' ? 'direction' : 'employee',
+    };
+  }
+
+  const ownCode = generateReferralCode(payload.uid);
+  const memberId = generateMemberId(payload.uid);
 
   const batch = writeBatch(db);
   const userDocRef = doc(db, 'users', payload.uid);
@@ -130,12 +257,19 @@ export async function createInvestorProfile(payload: OnboardingPayload): Promise
 
   const profileData: Record<string, unknown> = {
     uid: payload.uid,
+    memberId,
     displayName: cleanName,
     email: sanitizeSingleLine(payload.email, 160),
-    countryCode: payload.countryCode,
+    countryCode: upperCountry,
+    countryName: countryMeta.name.slice(0, 64),
+    dialCode: countryMeta.dialCode.slice(0, 10),
+    displayCurrency: cleanCurrency,
     phoneNumber: cleanPhone,
     preferredOperator: cleanOperator,
     referralCode: ownCode,
+    referredByUid,
+    referredByCode,
+    hasActiveInvestment: false,
     balance: 0,
     depositBalance: 0,
     withdrawBalance: 0,
@@ -147,13 +281,14 @@ export async function createInvestorProfile(payload: OnboardingPayload): Promise
     totalWithdrawn: 0,
     investedReferralsCount: 0,
     isAmbassador: false,
+    welcomeBonusClaimed: false,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
-  if (referredByUid && referredByCode) {
-    profileData.referredByUid = referredByUid;
-    profileData.referredByCode = referredByCode;
+  if (verifiedCode) {
+    profileData.employeeCodeHash = verifiedCode.codeHash;
+    profileData.employeeCodeMasked = verifiedCode.codeMasked;
   }
   if (parentSponsorUid) {
     profileData.parentSponsorUid = parentSponsorUid;
@@ -179,10 +314,48 @@ export async function createInvestorProfile(payload: OnboardingPayload): Promise
   batch.set(userDocRef, profileData);
   batch.set(directoryDocRef, directoryData);
 
+  if (verifiedCode && teamOwnerUid) {
+    const attributionDocRef = doc(db, 'employeeCodeAttributions', payload.uid);
+    batch.set(attributionDocRef, {
+      userUid: payload.uid,
+      memberId,
+      codeHash: verifiedCode.codeHash,
+      codeMasked: verifiedCode.codeMasked,
+      teamOwnerUid,
+      kind: verifiedCode.kind,
+      createdAtMs: Date.now(),
+    });
+  }
+
   try {
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${payload.uid}`);
+  }
+
+  // Non-blocking background alert to admin (Resend email + Web Push PWA)
+  const currentUser = auth.currentUser;
+  if (currentUser) {
+    void currentUser
+      .getIdToken()
+      .then((idToken) =>
+        fetch('/api/notifications/new-signup', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            displayName: cleanName,
+            memberId,
+            countryCode: upperCountry,
+            countryName: countryMeta.name.slice(0, 64),
+          }),
+        })
+      )
+      .catch(() => {
+        // Signup alerts must never disrupt member onboarding.
+      });
   }
 
   return {
@@ -198,7 +371,8 @@ export async function updateInvestorSettings(
   uid: string,
   updates: {
     displayName: string;
-    countryCode: CemacCountryCode;
+    countryCode: string;
+    displayCurrency?: DisplayCurrencyCode;
     phoneNumber: string;
     preferredOperator: MobileOperatorId;
   }
@@ -207,16 +381,21 @@ export async function updateInvestorSettings(
   if (cleanName.length < 2) {
     throw new Error('Le nom complet doit contenir au moins 2 caractères.');
   }
-  if (!VALID_COUNTRIES.includes(updates.countryCode)) {
-    throw new Error('Pays CEMAC invalide.');
+  const upperCountry = (updates.countryCode || 'CM').toUpperCase();
+  if (!isValidIsoCountryCode(upperCountry)) {
+    throw new Error('Votre pays n’est pas encore éligible à la plateforme.');
   }
+  const countryMeta = findGlobalCountry(upperCountry);
   const cleanOp = validateOperator(updates.preferredOperator);
   const cleanPhone = validatePhone(updates.phoneNumber);
 
   try {
     await updateDoc(doc(db, 'users', uid), {
       displayName: cleanName,
-      countryCode: updates.countryCode,
+      countryCode: upperCountry,
+      countryName: countryMeta.name.slice(0, 64),
+      dialCode: countryMeta.dialCode.slice(0, 10),
+      displayCurrency: updates.displayCurrency || countryMeta.defaultCurrency || 'XAF',
       phoneNumber: cleanPhone,
       preferredOperator: cleanOp,
       updatedAt: serverTimestamp(),
@@ -247,10 +426,7 @@ export async function submitDepositRequest(params: {
     throw new Error('Renseignez la référence de transfert Mobile Money (4 caractères minimum).');
   }
 
-  const requestId = `DEPR-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+  const requestId = makeSecureId('DEPR', 6);
 
   const payload: Record<string, unknown> = {
     userId: params.profile.uid,
@@ -265,7 +441,7 @@ export async function submitDepositRequest(params: {
     updatedAt: serverTimestamp(),
   };
 
-  if (params.targetPlanId && INVESTMENT_PLANS.some((p) => p.id === params.targetPlanId)) {
+  if (params.targetPlanId && /^[a-z0-9][a-z0-9_-]{2,31}$/.test(params.targetPlanId)) {
     payload.targetPlanId = params.targetPlanId;
   }
   if (
@@ -294,11 +470,63 @@ export async function withdrawFunds(
   uid: string,
   amount: number,
   operator: MobileOperatorId,
-  phoneNumber: string
-): Promise<{ reference: string; feeAmount: number; amountNet: number }> {
+  phoneNumber: string,
+  options?: {
+    countryCode?: string;
+    customHolidays?: PlatformHoliday[];
+  }
+): Promise<{
+  reference: string;
+  feeAmount: number;
+  amountNet: number;
+  payoutWindow: 'immediate_1_2h' | 'queued_monday_08h' | 'queued_next_business_day';
+  scheduledLabel: string;
+}> {
   const cleanAmount = validateSafeAmount(amount, MIN_WITHDRAWAL_FCFA, 'Retrait');
   const cleanOp = validateOperator(operator);
   const cleanPhone = validatePhone(phoneNumber);
+
+  // Authoritative server execution first (with safe fallback if IAM is not yet active)
+  const serverAttempt = await callFinancialApi<{
+    reference: string;
+    feeAmount: number;
+    amountNet: number;
+    payoutWindow: 'immediate_1_2h' | 'queued_monday_08h' | 'queued_next_business_day';
+    scheduledLabel: string;
+  }>('/api/withdrawals/request', {
+    amount: cleanAmount,
+    operator: cleanOp,
+    phoneNumber: cleanPhone,
+  });
+  if (!serverAttempt.fallback) {
+    return {
+      reference: serverAttempt.data.reference,
+      feeAmount: serverAttempt.data.feeAmount,
+      amountNet: serverAttempt.data.amountNet,
+      payoutWindow: serverAttempt.data.payoutWindow,
+      scheduledLabel: serverAttempt.data.scheduledLabel,
+    };
+  }
+
+  const windowStatus = getWithdrawalWindowStatus(
+    Date.now(),
+    (options?.countryCode || 'CM') as CemacCountryCode,
+    options?.customHolidays || []
+  );
+  if (!windowStatus.canSubmitRequest) {
+    throw new Error(windowStatus.shortReason);
+  }
+
+  const payoutWindow: 'immediate_1_2h' | 'queued_monday_08h' | 'queued_next_business_day' =
+    windowStatus.mode === 'open'
+      ? 'immediate_1_2h'
+      : windowStatus.mode === 'queued_weekend'
+        ? 'queued_monday_08h'
+        : 'queued_next_business_day';
+  const scheduledLabel =
+    windowStatus.mode === 'open'
+      ? 'Traitement estimé : 1h à 2h'
+      : `En file d’attente pour ${windowStatus.nextOpeningLabel}`;
 
   const feeAmount = Math.round(cleanAmount * WITHDRAWAL_FEE_RATE);
   const amountNet = cleanAmount - feeAmount;
@@ -338,22 +566,27 @@ export async function withdrawFunds(
         operator: opLabel.slice(0, 32),
         phoneNumber: cleanPhone,
         reference: refCode,
-        status: 'completed',
-        description: `Retrait ${opLabel} depuis Portefeuille Retrait (frais 15% déduits)`.slice(0, 200),
+        status: windowStatus.mode === 'open' ? 'completed' : 'pending',
+        payoutWindow,
+        scheduledForMs: windowStatus.nextOpeningUtcMs,
+        scheduledLabel,
+        description: `Retrait ${opLabel} · ${scheduledLabel} (frais 15% déduits)`.slice(0, 200),
         createdAt: serverTimestamp(),
       });
     });
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message.includes('insuffisant') || error.message.includes('introuvable'))
+      (error.message.includes('insuffisant') ||
+        error.message.includes('introuvable') ||
+        error.message.includes('Jour férié'))
     ) {
       throw error;
     }
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
   }
 
-  return { reference: refCode, feeAmount, amountNet };
+  return { reference: refCode, feeAmount, amountNet, payoutWindow, scheduledLabel };
 }
 
 /**
@@ -366,9 +599,24 @@ export async function subscribeToPlan(
   profile: UserProfile,
   planInput: InvestmentPlan
 ): Promise<string> {
-  const plan = INVESTMENT_PLANS.find((p) => p.id === planInput.id);
+  const catalog = await listManagedProducts();
+  const plan = catalog.find((p) => p.id === planInput.id && p.active);
   if (!plan) {
-    throw new Error('Produit d’investissement introuvable dans le catalogue officiel.');
+    throw new Error('Produit d’investissement indisponible ou retiré du catalogue officiel.');
+  }
+
+  // Authoritative server contract creation first (with safe fallback if IAM is not yet active)
+  const serverAttempt = await callFinancialApi<{ reference: string }>(
+    '/api/investments/subscribe',
+    { planId: plan.id, displayName: profile.displayName }
+  );
+  if (!serverAttempt.fallback) {
+    void registerTeamMemberOnFirstInvestment({
+      profile,
+      planName: plan.name,
+      investedAmount: plan.amount,
+    });
+    return serverAttempt.data.reference;
   }
 
   const invId = `${profile.uid}_${plan.id}`;
@@ -416,6 +664,7 @@ export async function subscribeToPlan(
         withdrawBalance: currentWithdrawBal,
         balance: currentWithdrawBal,
         totalInvested: increment(plan.amount),
+        hasActiveInvestment: true,
         updatedAt: serverTimestamp(),
       });
 
@@ -483,6 +732,13 @@ export async function subscribeToPlan(
     handleFirestoreError(error, OperationType.WRITE, `investments/${invId}`);
   }
 
+  // Automatically promote invitee into the issuing employee's Team Members list once they invest
+  void registerTeamMemberOnFirstInvestment({
+    profile,
+    planName: plan.name,
+    investedAmount: plan.amount,
+  });
+
   return refCode;
 }
 
@@ -496,6 +752,24 @@ export async function syncDailyGainsAndReferralBonuses(uid: string): Promise<{
   claimedBonuses: number;
   unlockedMilestones: number[];
 }> {
+  // Authoritative server clock & atomic gain sync first (safe fallback if IAM is not yet active)
+  const serverAttempt = await callFinancialApi<{
+    creditedGains: number;
+    creditedDays: number;
+    claimedBonuses: number;
+    unlockedMilestones: number[];
+  }>('/api/investments/sync-gains', {});
+  if (!serverAttempt.fallback) {
+    return {
+      creditedGains: Number(serverAttempt.data.creditedGains || 0),
+      creditedDays: Number(serverAttempt.data.creditedDays || 0),
+      claimedBonuses: Number(serverAttempt.data.claimedBonuses || 0),
+      unlockedMilestones: Array.isArray(serverAttempt.data.unlockedMilestones)
+        ? serverAttempt.data.unlockedMilestones
+        : [],
+    };
+  }
+
   let creditedGains = 0;
   let creditedDays = 0;
   let claimedBonuses = 0;
@@ -762,10 +1036,7 @@ export async function createStaffGroup(params: {
     throw new Error('Le lien d’invitation doit commencer par https://');
   }
 
-  const groupId = `GRP-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+  const groupId = makeSecureId('GRP', 6);
 
   const batch = writeBatch(db);
   batch.set(doc(db, 'staffGroups', groupId), {
@@ -795,7 +1066,7 @@ export async function deleteStaffGroup(groupId: string): Promise<void> {
   }
 }
 
-function buildAutoReply(category: SupportCategory, countryCode: CemacCountryCode): string {
+function buildAutoReply(category: SupportCategory, countryCode: string): string {
   const country = getCountryByCode(countryCode);
   switch (category) {
     case 'withdrawal':
@@ -803,18 +1074,18 @@ function buildAutoReply(category: SupportCategory, countryCode: CemacCountryCode
     case 'deposit':
       return `Votre signalement de dépôt pour ${country.name} est pris en charge. Chaque dépôt (min 3 500 FCFA) est vérifié manuellement par l'administrateur avant crédit du Portefeuille Dépôt.`;
     case 'daily_gain':
-      return `Les rendements quotidiens long terme (90 à 180 jours) sont crédités dans le Portefeuille Retrait par tranche de 24 h vérifiée par le serveur.`;
+      return `Les rendements quotidiens long terme (90 à 100 jours) sont crédités dans le Portefeuille Retrait par tranche de 24 h vérifiée par le serveur.`;
     case 'referral':
       return `Les filleuls apparaissent dès leur premier investissement : 50 FCFA par filleul investi + primes de paliers (5 → 1 000 FCFA, 10 → 5 000 FCFA, 100 → 12 000 FCFA + poste Ambassadeur).`;
     default:
-      return `Merci pour votre message. Notre cellule support CEMAC (${country.capital}) a enregistré votre ticket et reste disponible pour votre suivi.`;
+      return `Merci pour votre message. Notre cellule support (${country.name}) a enregistré votre ticket et reste disponible pour votre suivi.`;
   }
 }
 
 export async function createSupportTicket(params: {
   uid: string;
   userName: string;
-  countryCode: CemacCountryCode;
+  countryCode: string;
   subject: string;
   category: SupportCategory;
   message: string;

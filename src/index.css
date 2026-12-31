@@ -5,14 +5,30 @@
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --kora-canvas: #FFFFFF;
+    --kora-surface-subtle: #F8FAFC;
+    --kora-surface-muted: #F1F5F9;
+    --kora-border: #E2E8F0;
+    --kora-ink: #0F172A;
+    --kora-ink-muted: #475569;
+    --kora-royal: #1E40AF;
+    --kora-royal-hover: #1D4ED8;
+    --kora-royal-soft: #EFF6FF;
   }
 
   html {
     font-family: var(--font-sans);
+    background-color: var(--kora-canvas);
+    color: var(--kora-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--kora-canvas);
+    color: var(--kora-ink);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -43,8 +59,120 @@
   }
 }
 
+@keyframes koraHeroDrift {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-1%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes koraTickerScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes koraDrawPath {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes koraAreaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes koraFloatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
 .animate-kora-enter {
   animation: koraFadeSlide 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-kora-hero-drift {
+  animation: koraHeroDrift 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-kora-ticker {
+  display: flex;
+  width: max-content;
+  animation: koraTickerScroll 42s linear infinite;
+  will-change: transform;
+}
+
+.kora-ticker-wrap:hover .animate-kora-ticker {
+  animation-play-state: paused;
+}
+
+.kora-ticker-track {
+  animation: koraTickerScroll 44s linear infinite;
+  will-change: transform;
+}
+
+.kora-ticker-bar:hover .kora-ticker-track,
+.kora-ticker-paused {
+  animation-play-state: paused;
+}
+
+.animate-kora-draw {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: koraDrawPath 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-kora-area {
+  animation: koraAreaFade 900ms ease-out 180ms both;
+}
+
+.animate-kora-float {
+  animation: koraFloatGentle 5.5s ease-in-out infinite;
+}
+
+.kora-reveal {
+  opacity: 0.96;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.kora-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.kora-card-lift {
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kora-card-lift:hover {
+  transform: translate3d(0, -3px, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -53,5 +181,12 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .kora-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .animate-kora-draw {
+    stroke-dashoffset: 0 !important;
   }
 }

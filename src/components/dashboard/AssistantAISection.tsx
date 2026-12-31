@@ -27,7 +27,7 @@ function renderSafeParagraphs(text: string): React.ReactNode {
         if (clean.startsWith('- ') || clean.startsWith('• ')) {
           return (
             <p key={i} className="pl-3 relative">
-              <span className="absolute left-0 text-[#E6B949]">•</span>
+              <span className="absolute left-0 text-[#1E40AF]">•</span>
               {clean.slice(2)}
             </p>
           );
@@ -136,17 +136,17 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Main Conversational Panel */}
-      <div className="xl:col-span-8 bg-[#0B152A] border border-white/10 rounded-2xl overflow-hidden flex flex-col min-h-[600px] max-h-[78vh]">
-        <div className="px-5 py-4 bg-[#081124] border-b border-white/10 flex items-center justify-between gap-3">
+      <div className="xl:col-span-8 bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl overflow-hidden flex flex-col min-h-[600px] max-h-[78vh]">
+        <div className="px-5 py-4 bg-[#FFFFFF] border-b border-[#E2E8F0] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#E6B949]/25 to-[#C59B27]/5 border border-[#E6B949]/40 flex items-center justify-center shrink-0">
-              <Bot className="w-5 h-5 text-[#E6B949]" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] border border-[#BFDBFE] flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5 text-[#1E40AF]" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-white truncate">
+              <h2 className="text-base font-bold text-[#0F172A] truncate">
                 Assistante IA KoraCapital
               </h2>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-[#64748B] truncate">
                 Support plateforme &amp; analyse boursière générale
               </p>
             </div>
@@ -157,7 +157,7 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
               setMessages([welcomeMessage]);
               setError(null);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 text-[11px] font-semibold text-slate-300 hover:bg-white/5 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2E8F0] text-[11px] font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Effacer</span>
@@ -173,22 +173,22 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
                 className={`flex items-start gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
               >
                 {!isUser && (
-                  <div className="w-8 h-8 rounded-lg bg-[#142548] border border-[#E6B949]/30 flex items-center justify-center shrink-0 mt-0.5">
-                    <Bot className="w-4 h-4 text-[#E6B949]" />
+                  <div className="w-8 h-8 rounded-lg bg-[#F1F5F9] border border-[#BFDBFE] flex items-center justify-center shrink-0 mt-0.5">
+                    <Bot className="w-4 h-4 text-[#1E40AF]" />
                   </div>
                 )}
                 <div
                   className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-3 ${
                     isUser
-                      ? 'bg-[#0F62FE] text-white'
-                      : 'bg-[#070E1F] border border-white/10 text-slate-200'
+                      ? 'bg-[#1E40AF] text-white'
+                      : 'bg-[#FFFFFF] border border-[#E2E8F0] text-[#1E293B]'
                   }`}
                 >
                   {renderSafeParagraphs(msg.text)}
                 </div>
                 {isUser && (
-                  <div className="w-8 h-8 rounded-lg bg-[#0F62FE]/20 border border-blue-400/30 flex items-center justify-center shrink-0 mt-0.5">
-                    <UserIcon className="w-4 h-4 text-blue-300" />
+                  <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center shrink-0 mt-0.5">
+                    <UserIcon className="w-4 h-4 text-[#1E40AF]" />
                   </div>
                 )}
               </div>
@@ -197,24 +197,24 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
 
           {sending && (
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#142548] border border-[#E6B949]/30 flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 text-[#E6B949]" />
+              <div className="w-8 h-8 rounded-lg bg-[#F1F5F9] border border-[#BFDBFE] flex items-center justify-center shrink-0">
+                <Bot className="w-4 h-4 text-[#1E40AF]" />
               </div>
-              <div className="rounded-2xl px-4 py-3 bg-[#070E1F] border border-white/10 text-xs text-slate-400">
+              <div className="rounded-2xl px-4 py-3 bg-[#FFFFFF] border border-[#E2E8F0] text-xs text-[#64748B]">
                 Analyse et rédaction de la réponse...
               </div>
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-3 text-xs text-rose-100">
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
               {error}
             </div>
           )}
           <div ref={scrollEndRef} />
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 border-t border-white/10 bg-[#081124]">
+        <form onSubmit={handleSubmit} className="p-4 border-t border-[#E2E8F0] bg-[#FFFFFF]">
           <div className="flex items-end gap-2.5">
             <textarea
               rows={2}
@@ -223,12 +223,12 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Posez votre question sur KoraCapital ou sur les marchés boursiers..."
-              className="flex-1 resize-none bg-[#050B18] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#E6B949]"
+              className="flex-1 resize-none bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#BFDBFE]"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="h-[46px] px-4 rounded-xl bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+              className="h-[46px] px-4 rounded-xl bg-[#1E40AF] text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
             >
               <Send className="w-4 h-4" />
               <span className="hidden sm:inline">Envoyer</span>
@@ -242,8 +242,8 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
 
       {/* Right Context & Quick Questions */}
       <div className="xl:col-span-4 space-y-5">
-        <div className="bg-[#0B152A] border border-white/10 rounded-2xl p-5 space-y-3">
-          <h3 className="text-sm font-bold text-white">Questions fréquentes</h3>
+        <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#0F172A]">Questions fréquentes</h3>
           <div className="space-y-2">
             {QUICK_PROMPTS.map((q) => (
               <button
@@ -251,7 +251,7 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
                 type="button"
                 disabled={sending}
                 onClick={() => void sendMessage(q)}
-                className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#070E1F] border border-white/10 hover:border-[#E6B949]/50 text-xs text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] hover:border-[#BFDBFE] text-xs text-[#1E293B] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {q}
               </button>
@@ -259,15 +259,15 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
           </div>
         </div>
 
-        <div className="bg-[#0B152A] border border-white/10 rounded-2xl p-5 space-y-3">
-          <h3 className="text-sm font-bold text-white">Besoin d’un suivi de dossier ?</h3>
-          <p className="text-xs text-slate-400 leading-relaxed">
+        <div className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#0F172A]">Besoin d’un suivi de dossier ?</h3>
+          <p className="text-xs text-[#64748B] leading-relaxed">
             Pour une demande nominative concernant une transaction précise ou un ticket officiel, vous pouvez également écrire à l’administration.
           </p>
           <button
             type="button"
             onClick={onOpenSupportTickets}
-            className="w-full py-2.5 px-4 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-white cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-xs font-semibold text-[#0F172A] cursor-pointer"
           >
             Ouvrir mes tickets d’assistance
           </button>

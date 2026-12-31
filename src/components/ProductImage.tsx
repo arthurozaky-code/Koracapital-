@@ -23,7 +23,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
       <div
         className={`flex flex-col items-center justify-center p-4 text-center ${
           darkFallback
-            ? 'bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950/60 text-slate-200'
+            ? 'bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950/60 text-[#1E293B]'
             : 'bg-gradient-to-br from-slate-100 via-slate-50 to-amber-50 text-slate-700'
         } ${className}`}
       >

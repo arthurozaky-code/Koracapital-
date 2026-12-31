@@ -15,17 +15,40 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/',
-          name: 'KoraCapital — Investissement CEMAC',
+          name: 'KoraCapital — Investissement, Trading IA & Télétravail',
           short_name: 'KoraCapital',
-          description: 'Plateforme d’investissement long terme CEMAC, gestion de portefeuille en FCFA et espace collaborateurs.',
-          theme_color: '#060D1E',
-          background_color: '#060D1E',
+          description: 'Plateforme d’investissement structuré en FCFA accessible à l’international, Trading IA encadré et programme de télétravail.',
+          theme_color: '#FFFFFF',
+          background_color: '#F8FAFC',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
           lang: 'fr',
           categories: ['finance', 'business'],
+          shortcuts: [
+            {
+              name: 'Mon portefeuille',
+              short_name: 'Portefeuille',
+              description: 'Consulter mes soldes Dépôt et Retrait',
+              url: '/?tab=wallet',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Trading IA',
+              short_name: 'Trading',
+              description: 'Ouvrir le terminal Trading IA 70/30',
+              url: '/?tab=trading',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Parrainage',
+              short_name: 'Réseau',
+              description: 'Partager mon lien officiel de parrainage',
+              url: '/?tab=referrals',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -48,6 +71,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ['/sw-push.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],
@@ -110,6 +134,21 @@ export default defineConfig(() => {
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

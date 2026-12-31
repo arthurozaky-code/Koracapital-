@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   collection,
@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
 import { syncDailyGainsAndReferralBonuses } from './services/koraService';
+import { recordFirstVisitAlertIfNew } from './services/platformOpsService';
 import { DEFAULT_SASPAY_SETTINGS, fetchSasPayServerConfig } from './services/saspayService';
 import { DEFAULT_EMPLOYEE_POSITIONS } from './constants/koraData';
 import {
@@ -19,12 +20,14 @@ import {
   SasPaySettings,
 } from './types/enterprise';
 import {
+  DashboardTab,
   DepositRequest,
   EmployeeContract,
   EmployeePositionConfig,
   FinancialTransaction,
   InvestmentContract,
   InvestmentPlan,
+  PlatformHoliday,
   ReferralCommission,
   ReferralMilestoneClaim,
   StaffGroup,
@@ -32,20 +35,44 @@ import {
   SupportTicket,
   UserProfile,
 } from './types/kora';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { AuthOnboardingModal } from './components/AuthOnboardingModal';
-import { Dashboard4K } from './components/Dashboard4K';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { KoraLogoMark } from './components/KoraLogo';
 import { LandingPage } from './components/LandingPage';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { isLarsonAdmin } from './utils/authRoles';
 
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const AuthOnboardingModal = lazy(() =>
+  import('./components/AuthOnboardingModal').then((m) => ({ default: m.AuthOnboardingModal }))
+);
+const Dashboard4K = lazy(() =>
+  import('./components/Dashboard4K').then((m) => ({ default: m.Dashboard4K }))
+);
+
+function RouteLoadingFallback({ label }: { label: string }) {
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-slate-700">
+      <div className="flex flex-col items-center text-center space-y-3">
+        <KoraLogoMark size={48} />
+        <p className="text-sm font-bold text-slate-900 font-display tracking-tight">{label}</p>
+        <p className="text-xs text-slate-500">Chargement du module…</p>
+      </div>
+    </div>
+  );
+}
+
 export const PENDING_REF_STORAGE_KEY = 'kora_pending_ref';
+export const PENDING_TEAM_STORAGE_KEY = 'kora_pending_team';
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
-  if (typeof val === 'number') return val;
-  return Date.now();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (val && typeof (val as { toMillis?: unknown }).toMillis === 'function') {
+    return (val as { toMillis: () => number }).toMillis();
+  }
+  return 0;
 }
 
 function readStoredReferralCode(): string {
@@ -53,6 +80,16 @@ function readStoredReferralCode(): string {
     const raw = window.localStorage.getItem(PENDING_REF_STORAGE_KEY) || '';
     const clean = raw.trim().toUpperCase();
     return /^[A-Z0-9_-]{6,24}$/.test(clean) ? clean : '';
+  } catch {
+    return '';
+  }
+}
+
+function readStoredTeamCode(): string {
+  try {
+    const raw = window.localStorage.getItem(PENDING_TEAM_STORAGE_KEY) || '';
+    const clean = raw.trim().toUpperCase();
+    return /^(KCE|KCD)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(clean) ? clean : '';
   } catch {
     return '';
   }
@@ -67,6 +104,7 @@ function MainApp() {
   const [viewMode, setViewMode] = useState<'landing' | 'dashboard' | 'admin'>('landing');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState(() => readStoredReferralCode());
+  const [initialTeamCode, setInitialTeamCode] = useState(() => readStoredTeamCode());
 
   const [contracts, setContracts] = useState<InvestmentContract[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
@@ -87,15 +125,22 @@ function MainApp() {
   const [saspaySettings, setSaspaySettings] = useState<SasPaySettings>(DEFAULT_SASPAY_SETTINGS);
   const [saspayPayments, setSaspayPayments] = useState<SasPayPaymentRecord[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [platformHolidays, setPlatformHolidays] = useState<PlatformHoliday[]>([]);
+  const [initialTab, setInitialTab] = useState<DashboardTab>('overview');
   const [loadingData, setLoadingData] = useState(false);
   const [hasAutoSyncedUid, setHasAutoSyncedUid] = useState<string | null>(null);
 
+  const [hasAutoOpenedRefModal, setHasAutoOpenedRefModal] = useState(false);
+  const [arrivedWithUrlRef, setArrivedWithUrlRef] = useState(false);
+
   useEffect(() => {
+    void recordFirstVisitAlertIfNew();
     const params = new URLSearchParams(window.location.search);
     const ref = params.get('ref');
     if (ref && /^[A-Z0-9_-]{6,24}$/i.test(ref.trim())) {
       const clean = ref.trim().toUpperCase();
       setInitialReferralCode(clean);
+      setArrivedWithUrlRef(true);
       try {
         window.localStorage.setItem(PENDING_REF_STORAGE_KEY, clean);
       } catch {
@@ -105,7 +150,74 @@ function MainApp() {
       const stored = readStoredReferralCode();
       if (stored) setInitialReferralCode(stored);
     }
+
+    const team = params.get('team');
+    if (team && /^(KCE|KCD)-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(team.trim())) {
+      const cleanTeam = team.trim().toUpperCase();
+      setInitialTeamCode(cleanTeam);
+      setArrivedWithUrlRef(true);
+      try {
+        window.localStorage.setItem(PENDING_TEAM_STORAGE_KEY, cleanTeam);
+      } catch {
+        // Ignore storage quota errors
+      }
+    } else {
+      const storedTeam = readStoredTeamCode();
+      if (storedTeam) setInitialTeamCode(storedTeam);
+    }
+
+    const tabParam = params.get('tab');
+    if (tabParam === 'portfolio') {
+      setInitialTab('wallet');
+    } else if (
+      tabParam === 'overview' ||
+      tabParam === 'wallet' ||
+      tabParam === 'investments' ||
+      tabParam === 'referrals' ||
+      tabParam === 'history' ||
+      tabParam === 'market' ||
+      tabParam === 'trading' ||
+      tabParam === 'community' ||
+      tabParam === 'assistant' ||
+      tabParam === 'settings'
+    ) {
+      setInitialTab(tabParam);
+    }
   }, []);
+
+  // Live subscription to Admin-managed custom public holidays (readable by everyone)
+  useEffect(() => {
+    const q = query(collection(db, 'platformHolidays'), limit(100));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: PlatformHoliday[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            dateKey: String(data.dateKey || ''),
+            name: String(data.name || ''),
+            countryCode: (data.countryCode || 'ALL') as PlatformHoliday['countryCode'],
+            recurring: Boolean(data.recurring),
+            createdBy: String(data.createdBy || ''),
+            createdAtMs: toMillis(data.createdAtMs || data.createdAt),
+          };
+        });
+        list.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        setPlatformHolidays(list);
+      },
+      () => {
+        // Non-blocking: built-in CEMAC holiday calendar remains active
+      }
+    );
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || authUser || !arrivedWithUrlRef || hasAutoOpenedRefModal) return;
+    setHasAutoOpenedRefModal(true);
+    setAuthModalOpen(true);
+  }, [authReady, authUser, arrivedWithUrlRef, hasAutoOpenedRefModal]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -247,6 +359,9 @@ function MainApp() {
             status: data.status,
             description: String(data.description),
             relatedLevel: data.relatedLevel ? Number(data.relatedLevel) : undefined,
+            payoutWindow: data.payoutWindow ? data.payoutWindow : undefined,
+            scheduledForMs: data.scheduledForMs ? Number(data.scheduledForMs) : undefined,
+            scheduledLabel: data.scheduledLabel ? String(data.scheduledLabel) : undefined,
             createdAtMs: toMillis(data.createdAt),
           };
         });
@@ -647,10 +762,13 @@ function MainApp() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#090D16] flex items-center justify-center text-slate-300">
-        <div className="text-center space-y-3">
-          <p className="text-lg font-bold text-white font-display tracking-tight">KoraCapital</p>
-          <p className="text-xs text-slate-400">Initialisation de votre espace sécurisé...</p>
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-slate-700">
+        <div className="flex flex-col items-center text-center space-y-3">
+          <KoraLogoMark size={56} />
+          <p className="text-lg font-extrabold text-slate-900 font-display tracking-tight">
+            Kora<span className="text-[#1E40AF]">Capital</span>
+          </p>
+          <p className="text-xs text-slate-500">Initialisation de votre espace sécurisé…</p>
         </div>
       </div>
     );
@@ -659,44 +777,50 @@ function MainApp() {
   return (
     <>
       {viewMode === 'admin' && authUser && userIsAdmin ? (
-        <AdminDashboard
-          adminEmail={authUser.email || ''}
-          emailVerified={authUser.emailVerified}
-          onSwitchToClientView={() => {
-            if (profile) {
-              setViewMode('dashboard');
-            } else {
-              setAuthModalOpen(true);
-            }
-          }}
-          onSignOut={handleSignOut}
-        />
+        <Suspense fallback={<RouteLoadingFallback label="Administration KoraCapital" />}>
+          <AdminDashboard
+            adminEmail={authUser.email || ''}
+            emailVerified={authUser.emailVerified}
+            onSwitchToClientView={() => {
+              if (profile) {
+                setViewMode('dashboard');
+              } else {
+                setAuthModalOpen(true);
+              }
+            }}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
       ) : viewMode === 'dashboard' && authUser && profile ? (
-        <Dashboard4K
-          profile={profile}
-          contracts={contracts}
-          transactions={transactions}
-          referrals={referrals}
-          depositRequests={depositRequests}
-          referralMilestones={referralMilestones}
-          staffGroups={staffGroups}
-          allStaffGroups={allStaffGroups}
-          staffPayroll={staffPayroll}
-          employeePositions={employeePositions}
-          myEmployeeContract={myEmployeeContract}
-          activeEmployeeCount={activeEmployeeCount}
-          saspayConfig={saspayConfig}
-          saspaySettings={saspaySettings}
-          saspayPayments={saspayPayments}
-          tickets={tickets}
-          loadingData={loadingData}
-          userPhotoUrl={authUser.photoURL ?? null}
-          emailVerified={authUser.emailVerified}
-          isAdmin={userIsAdmin}
-          onOpenAdmin={userIsAdmin ? () => setViewMode('admin') : undefined}
-          onBackToLanding={() => setViewMode('landing')}
-          onSignOut={handleSignOut}
-        />
+        <Suspense fallback={<RouteLoadingFallback label="Espace membre KoraCapital" />}>
+          <Dashboard4K
+            profile={profile}
+            contracts={contracts}
+            transactions={transactions}
+            referrals={referrals}
+            depositRequests={depositRequests}
+            referralMilestones={referralMilestones}
+            staffGroups={staffGroups}
+            allStaffGroups={allStaffGroups}
+            staffPayroll={staffPayroll}
+            employeePositions={employeePositions}
+            myEmployeeContract={myEmployeeContract}
+            activeEmployeeCount={activeEmployeeCount}
+            saspayConfig={saspayConfig}
+            saspaySettings={saspaySettings}
+            saspayPayments={saspayPayments}
+            tickets={tickets}
+            customHolidays={platformHolidays}
+            initialTab={initialTab}
+            loadingData={loadingData}
+            userPhotoUrl={authUser.photoURL ?? null}
+            emailVerified={authUser.emailVerified}
+            isAdmin={userIsAdmin}
+            onOpenAdmin={userIsAdmin ? () => setViewMode('admin') : undefined}
+            onBackToLanding={() => setViewMode('landing')}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
       ) : (
         <LandingPage
           isAuthenticated={Boolean(authUser)}
@@ -706,21 +830,41 @@ function MainApp() {
         />
       )}
 
-      <AuthOnboardingModal
-        isOpen={
-          authModalOpen ||
-          (Boolean(authUser) && profileChecked && !profile && !userIsAdmin)
-        }
-        authUser={authUser}
-        initialReferralCode={initialReferralCode}
-        onGoogleSignIn={handleGoogleSignIn}
-        onProfileCreated={(created) => {
-          setProfile(created);
-          setAuthModalOpen(false);
-          setViewMode('dashboard');
-        }}
-        onClose={() => setAuthModalOpen(false)}
-      />
+      {(authModalOpen ||
+        (Boolean(authUser) && profileChecked && !profile && !userIsAdmin)) && (
+        <Suspense fallback={null}>
+          <AuthOnboardingModal
+            isOpen
+            authUser={authUser}
+            initialReferralCode={initialReferralCode}
+            initialTeamCode={initialTeamCode}
+            onGoogleSignIn={handleGoogleSignIn}
+            onProfileCreated={(created) => {
+              setProfile(created);
+              setAuthModalOpen(false);
+              setViewMode('dashboard');
+              try {
+                const url = new URL(window.location.href);
+                let changed = false;
+                if (url.searchParams.has('ref')) {
+                  url.searchParams.delete('ref');
+                  changed = true;
+                }
+                if (url.searchParams.has('team')) {
+                  url.searchParams.delete('team');
+                  changed = true;
+                }
+                if (changed) {
+                  window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+                }
+              } catch {
+                // Ignore history API errors
+              }
+            }}
+            onClose={() => setAuthModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <OfflineIndicator />
     </>

@@ -1,22 +1,32 @@
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   increment,
+  limit,
+  orderBy,
+  query,
   serverTimestamp,
+  Timestamp,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { tryUploadProofToStorage } from './proofStorageService';
 import {
+  CemacCountryCode,
   CommunityProofKind,
   CommunityReportReason,
   FinancialTransaction,
   InvestmentContract,
   MobileOperatorId,
   ProofAiAudit,
+  PublicVerifiedProof,
   UserProfile,
 } from '../types/kora';
 import { maskDisplayNameForCommunity, maskPhoneNumber } from '../utils/authRoles';
 import { checkActionVelocity, logSecurityEventSilently } from './antiCheatService';
+import { makeSecureId } from '../utils/cryptoRandom';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_ORIGINAL_FILE_BYTES = 10 * 1024 * 1024;
@@ -137,6 +147,7 @@ export async function submitCommunityProof(params: {
   proofKind: CommunityProofKind;
   preparedImage: PreparedProofImage;
   caption: string;
+  testimonialQuote?: string;
   runAiPreAudit?: boolean;
 }): Promise<{ proofId: string; aiWarning?: string }> {
   const {
@@ -146,6 +157,7 @@ export async function submitCommunityProof(params: {
     proofKind,
     preparedImage,
     caption,
+    testimonialQuote,
     runAiPreAudit = true,
   } = params;
 
@@ -221,12 +233,16 @@ export async function submitCommunityProof(params: {
     aiWarning = res.warning;
   }
 
-  const proofId = `PRF-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`.replace(/[^a-zA-Z0-9_-]/g, '');
+  const proofId = makeSecureId('PRF', 6);
 
   const cleanCaption = caption.trim().slice(0, 240);
+  const cleanQuote = (testimonialQuote || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+
+  const uploadedAsset = await tryUploadProofToStorage({
+    uid: profile.uid,
+    sha256: preparedImage.sha256,
+    dataUrl: preparedImage.dataUrl,
+  });
 
   const proofPayload: Record<string, unknown> = {
     userId: profile.uid,
@@ -238,7 +254,7 @@ export async function submitCommunityProof(params: {
     transactionId,
     reference,
     amountNet,
-    imageDataUrl: preparedImage.dataUrl,
+    imageDataUrl: uploadedAsset ? uploadedAsset.url : preparedImage.dataUrl,
     imageSha256: preparedImage.sha256,
     status: 'pending_review',
     reportCount: 0,
@@ -249,6 +265,7 @@ export async function submitCommunityProof(params: {
   if (contractId) proofPayload.contractId = contractId;
   if (planName) proofPayload.planName = planName;
   if (cleanCaption) proofPayload.caption = cleanCaption;
+  if (cleanQuote) proofPayload.testimonialQuote = cleanQuote;
   if (aiAudit) proofPayload.aiAudit = aiAudit;
 
   const batch = writeBatch(db);
@@ -317,3 +334,187 @@ export async function reportCommunityProof(params: {
     summary: `Signalement communautaire (${reason}) sur la preuve ${proofId}.`,
   });
 }
+
+// =========================================================================
+// COMMUNITY TEXT DISCUSSIONS (direct publish after automated safety check)
+// =========================================================================
+const URL_PATTERN = /(https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|\b[a-z0-9-]+\.(com|net|org|io|me|fr|cm|ga|cg|td|cf|gq|xyz|top|ru)\b)/i;
+const EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+const PHONE_PATTERN = /(?:\+?\d[\d\s\-().]{7,}\d)/;
+const HTML_TAG_PATTERN = /[<>]/;
+const UNSAFE_TERMS_PATTERN = /\b(doublez votre argent|garanti a 100%|investissement miracle|crypto gratuit|envoyez vos fonds|mot de passe|code otp|pin secret|arnaque|scam|putain|merde|connard|salope|encul[eé])\b/i;
+
+export function validateCommunityPostContent(raw: string): {
+  valid: boolean;
+  cleaned: string;
+  reason?: string;
+} {
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (cleaned.length < 5) {
+    return {
+      valid: false,
+      cleaned,
+      reason: 'Votre message doit contenir au moins 5 caractères.',
+    };
+  }
+  if (cleaned.length > 800) {
+    return {
+      valid: false,
+      cleaned,
+      reason: 'Votre message ne peut pas dépasser 800 caractères.',
+    };
+  }
+  if (HTML_TAG_PATTERN.test(cleaned)) {
+    return {
+      valid: false,
+      cleaned,
+      reason: 'Les balises ou caractères spéciaux (< >) ne sont pas autorisés.',
+    };
+  }
+  if (URL_PATTERN.test(cleaned)) {
+    return {
+      valid: false,
+      cleaned,
+      reason: 'Les liens externes sont bloqués automatiquement pour protéger les membres contre le phishing.',
+    };
+  }
+  if (EMAIL_PATTERN.test(cleaned) || PHONE_PATTERN.test(cleaned)) {
+    return {
+      valid: false,
+      cleaned,
+      reason: 'Pour votre confidentialité, ne publiez ni adresse e-mail ni numéro de téléphone.',
+    };
+  }
+  if (UNSAFE_TERMS_PATTERN.test(cleaned)) {
+    return {
+      valid: false,
+      cleaned,
+      reason: 'Votre message contient des termes bloqués par notre filtre de sécurité automatique.',
+    };
+  }
+  return { valid: true, cleaned };
+}
+
+export async function createCommunityPost(params: {
+  profile: UserProfile;
+  category: 'discussion' | 'experience' | 'question' | 'conseil';
+  content: string;
+}): Promise<string> {
+  const { profile, category, content } = params;
+  const check = validateCommunityPostContent(content);
+  if (!check.valid) {
+    throw new Error(check.reason || 'Message refusé par le contrôle de sécurité.');
+  }
+
+  if (!checkActionVelocity(`post_${profile.uid}`, 6, 60_000)) {
+    throw new Error('Vous publiez trop vite. Patientez quelques instants avant de renvoyer un message.');
+  }
+
+  const postId = makeSecureId('MSG', 6);
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'communityPosts', postId), {
+    authorUid: profile.uid,
+    authorDisplayName: maskDisplayNameForCommunity(profile.displayName),
+    countryCode: profile.countryCode,
+    category,
+    content: check.cleaned,
+    status: 'published',
+    reportCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return postId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `communityPosts/${postId}`);
+  }
+}
+
+export async function reportCommunityPost(params: {
+  postId: string;
+  reporterUid: string;
+  reporterName: string;
+}): Promise<void> {
+  const { postId, reporterUid, reporterName } = params;
+  if (!checkActionVelocity(`report_post_${reporterUid}`, 6, 60_000)) {
+    throw new Error('Trop de signalements envoyés. Patientez quelques instants.');
+  }
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'communityPosts', postId), {
+    reportCount: increment(1),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `communityPosts/${postId}`);
+  }
+  await logSecurityEventSilently({
+    userId: reporterUid,
+    userDisplayName: reporterName,
+    eventType: 'community_report',
+    severity: 'low',
+    summary: `Signalement d'un message communautaire (${postId}).`,
+  });
+}
+
+export async function deleteCommunityPost(postId: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'communityPosts', postId));
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `communityPosts/${postId}`);
+  }
+}
+
+/**
+ * Fetches anonymized approved proofs & testimonials readable by unauthenticated guests.
+ * Strictly zero PII or raw screenshots are stored in `publicVerifiedProofs`.
+ */
+export async function fetchPublicVerifiedProofs(maxCount = 24): Promise<PublicVerifiedProof[]> {
+  const safeLimit = Math.min(Math.max(1, Math.floor(maxCount)), 60);
+  const q = query(
+    collection(db, 'publicVerifiedProofs'),
+    orderBy('updatedAt', 'desc'),
+    limit(safeLimit)
+  );
+  const snap = await getDocs(q);
+  const results: PublicVerifiedProof[] = [];
+  snap.forEach((docSnap) => {
+    const d = docSnap.data();
+    const createdAtMs =
+      d.createdAt instanceof Timestamp ? d.createdAt.toMillis() : Date.now();
+    const updatedAtMs =
+      d.updatedAt instanceof Timestamp ? d.updatedAt.toMillis() : createdAtMs;
+    const proofKind: CommunityProofKind =
+      d.proofKind === 'investment' ? 'investment' : 'withdrawal';
+    const amountNet = Number(d.amountNet || 0);
+    if (!Number.isFinite(amountNet) || amountNet < 1700) return;
+
+    results.push({
+      id: docSnap.id,
+      displayNameShort: String(d.displayNameShort || 'Membre'),
+      countryCode: String(d.countryCode || 'CM') as CemacCountryCode,
+      operator: (d.operator === 'mtn' || d.operator === 'airtel' || d.operator === 'moov'
+        ? d.operator
+        : 'orange') as MobileOperatorId,
+      maskedPhone: String(d.maskedPhone || '****'),
+      proofKind,
+      amountNet,
+      planName: typeof d.planName === 'string' && d.planName.trim() ? d.planName.trim() : undefined,
+      testimonialQuote:
+        typeof d.testimonialQuote === 'string' && d.testimonialQuote.trim()
+          ? d.testimonialQuote.trim()
+          : undefined,
+      createdAtMs,
+      updatedAtMs,
+    });
+  });
+  return results;
+}
+
+

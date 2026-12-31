@@ -8,14 +8,39 @@ import {
   MobileOperatorId,
   ReferralQuotaTier,
 } from '../types/kora';
+import { GLOBAL_COUNTRIES } from './globalCountries';
+import { secureRandomInt, secureRandomToken } from '../utils/cryptoRandom';
 
 export const MIN_DEPOSIT_FCFA = 3500;
+export const WELCOME_BONUS_FCFA = 500;
 export const MIN_WITHDRAWAL_FCFA = 2000;
 export const WITHDRAWAL_FEE_RATE = 0.15;
+
+// Dedicated Trading Wallet & AI Trading rules
+export const TRADING_MIN_DEPOSIT_FCFA = 1000;
+export const TRADING_DEPOSIT_FEE_RATE = 0;
+export const TRADING_MIN_WITHDRAWAL_FCFA = 1000;
+export const TRADING_WITHDRAWAL_FEE_RATE = 0.15;
+export const TRADING_MIN_ORDER_STAKE_FCFA = 250;
+export const TRADING_PROFIT_SHARE_PLATFORM_RATE = 0.30;
+export const TRADING_PROFIT_SHARE_TRADER_RATE = 0.70;
 
 export const REFERRAL_PER_INVESTOR_BONUS_FCFA = 50;
 export const AMBASSADOR_UNLOCK_QUOTA = 100;
 export const AMBASSADOR_MONTHLY_SALARY_FCFA = 30000;
+
+export const PUBLIC_APP_URL = (
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_PUBLIC_APP_URL) ||
+  'https://coracapitale.ai.studio'
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+export function buildReferralUrl(referralCode: string): string {
+  const cleanCode = referralCode.trim().toUpperCase();
+  if (!cleanCode) return PUBLIC_APP_URL;
+  return `${PUBLIC_APP_URL}/?ref=${encodeURIComponent(cleanCode)}`;
+}
 
 export const PHASE1_MAX_EMPLOYEES = 50;
 export const MAX_EMPLOYEE_TOTAL_GROUPS = 4;
@@ -91,12 +116,130 @@ export function getEmployeePositionMeta(
 
 export const EMPLOYEE_CONTRACT_TERMS: string[] = [
   'Engagement à temps plein pour le développement, le suivi et l’accompagnement des investisseurs KoraCapital (Phase 1 : 50 employés maximum).',
-  'Respect des objectifs mensuels de capital mobilisé et de bénéfices validés par l’administration (avec propositions assistées par IA).',
-  'Obligation de maintenir un investissement personnel actif sur KoraCapital et de soumettre des preuves vérifiables dans la Communauté.',
+  'Horaires officiels stricts : lundi à vendredi, 07h00 à 19h00 (Heure CEMAC, WAT UTC+1). Repos légal les jours fériés (parrainage toujours accessible).',
+  'Obligation d’accomplir et soumettre les missions propres à votre catégorie de poste pendant les heures ouvrées afin d’être éligible à la paie de fin de mois.',
+  'Respect des objectifs mensuels de capital mobilisé et de bénéfices validés par l’administration, avec un investissement personnel actif vérifiable.',
   'Plafond strict de 4 groupes : 1 branche principale officielle réservée aux employés et 3 groupes clients maximum soumis à validation préalable de l’administrateur.',
   'Interdiction formelle de toute promesse de rendement garanti, fraude documentaire, doublon de preuve ou sollicitation hors cadre légal CEMAC.',
-  'Rémunération mensuelle versée dans le Portefeuille Retrait uniquement après vérification de la conformité et validation finale par la direction.',
+  'Rémunération mensuelle versée dans le Portefeuille Retrait en fin de mois uniquement si toutes les tâches requises sont respectées et validées par la direction.',
 ];
+
+export const EMPLOYEE_MISSIONS_BY_POSITION: Record<
+  EmployeePositionId,
+  Array<{
+    id: string;
+    title: string;
+    description: string;
+    cadence: 'daily' | 'weekly' | 'monthly';
+    requiredForPayroll: boolean;
+    targetMetricLabel: string;
+  }>
+> = {
+  advisor: [
+    {
+      id: 'adv_daily_support',
+      title: 'Accueil & accompagnement des nouveaux membres',
+      description: 'Assister les filleuls inscrits sur les règles Dépôt/Retrait, le délai 1h–2h et les horaires WAT.',
+      cadence: 'daily',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 compte-rendu / jour ouvré',
+    },
+    {
+      id: 'adv_weekly_group',
+      title: 'Animation vérifiée des groupes clients',
+      description: 'Publier des informations utiles et répondre aux questions dans vos groupes validés (sans promesse garantie).',
+      cadence: 'weekly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 synthèse / semaine',
+    },
+    {
+      id: 'adv_monthly_proofs',
+      title: 'Bilan mensuel d’acquisitions & preuves conformes',
+      description: 'Déposer le récapitulatif des nouveaux investisseurs accompagnés et preuves communautaires conformes.',
+      cadence: 'monthly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 bilan validé / mois',
+    },
+  ],
+  team_lead: [
+    {
+      id: 'lead_daily_check',
+      title: 'Supervision des conseillers de votre zone',
+      description: 'Vérifier la ponctualité 07h–19h WAT et la qualité des réponses dans la branche officielle.',
+      cadence: 'daily',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 point d’équipe / jour',
+    },
+    {
+      id: 'lead_weekly_audit',
+      title: 'Contrôle qualité des preuves & groupes',
+      description: 'Signaler toute anomalie ou doublon et valider la conformité des supports partagés par l’équipe.',
+      cadence: 'weekly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 audit / semaine',
+    },
+    {
+      id: 'lead_monthly_kpi',
+      title: 'Rapport régional capital & rétention',
+      description: 'Présenter l’évolution mensuelle des objectifs de capital et des investisseurs actifs de la zone.',
+      cadence: 'monthly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 rapport validé / mois',
+    },
+  ],
+  supervisor: [
+    {
+      id: 'sup_weekly_compliance',
+      title: 'Revue de conformité multi-pays CEMAC',
+      description: 'Contrôler le respect des horaires WAT, jours fériés pays et règles de confidentialité dans les 6 pays.',
+      cadence: 'weekly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 revue CEMAC / semaine',
+    },
+    {
+      id: 'sup_weekly_coaching',
+      title: 'Briefing des chefs d’équipe régionaux',
+      description: 'Organiser et documenter l’alignement opérationnel hebdomadaire avec les Team Leads.',
+      cadence: 'weekly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 compte-rendu / semaine',
+    },
+    {
+      id: 'sup_monthly_exec',
+      title: 'Synthèse mensuelle de performance opérationnelle',
+      description: 'Consolidation des résultats de la zone et recommandations soumises à la direction.',
+      cadence: 'monthly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 synthèse validée / mois',
+    },
+  ],
+  director: [
+    {
+      id: 'dir_weekly_governance',
+      title: 'Gouvernance Phase 1 (50 employés)',
+      description: 'Valider l’équilibre entre effectifs, productivité par poste et qualité du service client.',
+      cadence: 'weekly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 note de gouvernance / semaine',
+    },
+    {
+      id: 'dir_monthly_margins',
+      title: 'Rapport stratégique croissance & conformité',
+      description: 'Évaluer la croissance nette des investisseurs, les marges et la discipline d’exécution de fin de mois.',
+      cadence: 'monthly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 rapport direction / mois',
+    },
+    {
+      id: 'dir_monthly_payroll_review',
+      title: 'Revue de conformité avant clôture de paie',
+      description: 'Contrôler l’achèvement des tâches de tous les chefs d’équipe et superviseurs avant validation finale.',
+      cadence: 'monthly',
+      requiredForPayroll: true,
+      targetMetricLabel: '1 clôture mensuelle',
+    },
+  ],
+};
 
 export const REFERRAL_QUOTA_TIERS: ReferralQuotaTier[] = [
   {
@@ -134,9 +277,11 @@ export const REFERRAL_LEVELS = REFERRAL_QUOTA_TIERS.map((t) => ({
   bonusAmount: t.bonusAmount,
 }));
 
-export const HERO_IMAGE_URL = '/src/assets/images/hero_cemac_finance_1797398391346.jpg';
-export const MARKET_BANNER_IMAGE_URL = '/src/assets/images/banner_market_trading_1798300999898.jpg';
-export const COMMUNITY_BANNER_IMAGE_URL = '/src/assets/images/banner_community_trust_1798300999094.jpg';
+export const HERO_IMAGE_URL = '/src/assets/images/hero_cemac_finance_1797398391346.webp';
+export const TELEWORK_HERO_IMAGE_URL = '/src/assets/images/hero_teletravail_cemac_1798450067786.webp';
+export const BRAND_EMBLEM_URL = '/src/assets/images/koracapital_emblem_gold_1798450061078.webp';
+export const MARKET_BANNER_IMAGE_URL = '/src/assets/images/banner_market_trading_1798300999898.webp';
+export const COMMUNITY_BANNER_IMAGE_URL = '/src/assets/images/banner_community_trust_1798300999094.webp';
 
 export const CEMAC_COUNTRIES: CemacCountry[] = [
   {
@@ -229,7 +374,7 @@ export const INVESTMENT_PLANS: InvestmentPlan[] = [
     durationDays: 90,
     totalReturn: 4500,
     dailyRatePercent: 1.43,
-    imageUrl: '/src/assets/images/product_starter_solar_1797398390542.jpg',
+    imageUrl: '/src/assets/images/product_starter_solar_1797398390542.webp',
     riskLabel: 'Long terme · 90 jours',
     audience: 'Premiers placements',
   },
@@ -237,70 +382,70 @@ export const INVESTMENT_PLANS: InvestmentPlan[] = [
     id: 'essor',
     name: 'Essor Agro-Cacao',
     sector: 'Agro-industrie & Négoce Cacao',
-    tagline: 'Cycle de 105 jours lié à la transformation et à l’export agricole.',
+    tagline: 'Cycle optimisé de 100 jours lié à la transformation et à l’export agricole.',
     amount: 7500,
-    dailyGain: 100,
-    durationDays: 105,
-    totalReturn: 10500,
-    dailyRatePercent: 1.33,
-    imageUrl: '/src/assets/images/product_essor_agritech_1797398390780.jpg',
-    riskLabel: 'Long terme · 105 jours',
+    dailyGain: 120,
+    durationDays: 100,
+    totalReturn: 12000,
+    dailyRatePercent: 1.6,
+    imageUrl: '/src/assets/images/product_essor_agritech_1797398390780.webp',
+    riskLabel: 'Long terme · 100 jours',
     audience: 'Progression régulière',
   },
   {
     id: 'horizon',
     name: 'Horizon Portuaire',
     sector: 'Logistique & Corridors Portuaires',
-    tagline: 'Rendement stable sur 120 jours porté par les opérations de fret maritime.',
+    tagline: 'Rendement accéléré sur 100 jours porté par les opérations de fret maritime.',
     amount: 15000,
-    dailyGain: 190,
-    durationDays: 120,
-    totalReturn: 22800,
-    dailyRatePercent: 1.27,
-    imageUrl: '/src/assets/images/product_horizon_logistics_1797398390561.jpg',
-    riskLabel: 'Long terme · 120 jours',
+    dailyGain: 260,
+    durationDays: 100,
+    totalReturn: 26000,
+    dailyRatePercent: 1.73,
+    imageUrl: '/src/assets/images/product_horizon_logistics_1797398390561.webp',
+    riskLabel: 'Long terme · 100 jours',
     audience: 'Portefeuilles intermédiaires',
   },
   {
     id: 'elite',
     name: 'Élite Fibre Optique',
     sector: 'Télécoms & Datacenters CEMAC',
-    tagline: 'Infrastructures de connectivité haut débit sur un horizon de 135 jours.',
+    tagline: 'Infrastructures de connectivité haut débit sur un horizon de 100 jours.',
     amount: 25000,
-    dailyGain: 300,
-    durationDays: 135,
-    totalReturn: 40500,
-    dailyRatePercent: 1.2,
-    imageUrl: '/src/assets/images/product_elite_telecom_1797398398419.jpg',
-    riskLabel: 'Long terme · 135 jours',
+    dailyGain: 475,
+    durationDays: 100,
+    totalReturn: 47500,
+    dailyRatePercent: 1.9,
+    imageUrl: '/src/assets/images/product_elite_telecom_1797398398419.webp',
+    riskLabel: 'Long terme · 100 jours',
     audience: 'Investisseurs réguliers',
   },
   {
     id: 'prestige',
     name: 'Prestige Réserve Or',
     sector: 'Métaux Précieux & Trésorerie',
-    tagline: 'Allocation long terme de 150 jours adossée aux réserves de trésorerie.',
+    tagline: 'Allocation structurée de 100 jours adossée aux réserves de trésorerie.',
     amount: 35000,
-    dailyGain: 410,
-    durationDays: 150,
-    totalReturn: 61500,
-    dailyRatePercent: 1.17,
-    imageUrl: '/src/assets/images/product_prestige_gold_vault_1797398390790.jpg',
-    riskLabel: 'Long terme · 150 jours',
+    dailyGain: 720,
+    durationDays: 100,
+    totalReturn: 72000,
+    dailyRatePercent: 2.06,
+    imageUrl: '/src/assets/images/product_prestige_gold_vault_1797398390790.webp',
+    riskLabel: 'Long terme · 100 jours',
     audience: 'Capitalisation avancée',
   },
   {
     id: 'souverain',
     name: 'Souverain Immobilier',
     sector: 'Infrastructure & Immobilier Institutionnel',
-    tagline: 'Palier patrimonial supérieur sur 180 jours avec revenus journaliers cumulés.',
+    tagline: 'Palier patrimonial supérieur sur 100 jours avec revenus journaliers maximisés.',
     amount: 50000,
-    dailyGain: 560,
-    durationDays: 180,
-    totalReturn: 100800,
-    dailyRatePercent: 1.12,
-    imageUrl: '/src/assets/images/product_souverain_realestate_1798300998185.jpg',
-    riskLabel: 'Long terme · 180 jours',
+    dailyGain: 1100,
+    durationDays: 100,
+    totalReturn: 110000,
+    dailyRatePercent: 2.2,
+    imageUrl: '/src/assets/images/product_souverain_realestate_1798300998185.webp',
+    riskLabel: 'Long terme · 100 jours',
     audience: 'Gestion patrimoniale',
   },
 ];
@@ -333,19 +478,55 @@ export function formatCompactFCFA(amount: number): string {
   return safe.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ');
 }
 
-export function getCountryByCode(code: CemacCountryCode): CemacCountry {
-  return CEMAC_COUNTRIES.find((c) => c.code === code) || CEMAC_COUNTRIES[0];
+export function getCountryByCode(code: string): CemacCountry {
+  const upper = (code || 'CM').toUpperCase();
+  const cemac = CEMAC_COUNTRIES.find((c) => c.code === upper);
+  if (cemac) return cemac;
+  const global = GLOBAL_COUNTRIES.find((c) => c.code === upper);
+  if (global) {
+    return {
+      code: global.code as CemacCountryCode,
+      name: global.name,
+      dialCode: global.dialCode,
+      capital: global.region,
+      operators: global.operators,
+    };
+  }
+  return {
+    code: upper as CemacCountryCode,
+    name: upper || 'International',
+    dialCode: '+',
+    capital: 'International',
+    operators: ['orange', 'mtn'],
+  };
+}
+
+export function generateMemberId(uid: string): string {
+  const clean = uid.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4).padEnd(4, 'K');
+  const num = secureRandomInt(1000, 9999);
+  return `KC-M-${clean}${num}`;
+}
+
+export function buildTeamInviteUrl(referralCode: string, employeeCode: string): string {
+  const cleanRef = referralCode.trim().toUpperCase();
+  const cleanTeam = employeeCode.trim().toUpperCase();
+  const params = new URLSearchParams();
+  if (cleanRef) params.set('ref', cleanRef);
+  if (cleanTeam) params.set('team', cleanTeam);
+  const qs = params.toString();
+  return qs ? `${PUBLIC_APP_URL}/?${qs}` : PUBLIC_APP_URL;
 }
 
 export function generateReferralCode(uid: string): string {
   const clean = uid.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6).padEnd(6, 'X');
-  const suffix = Math.floor(100 + Math.random() * 899);
+  const suffix = secureRandomToken(5);
   return `KORA-${clean}${suffix}`;
 }
 
 export function generateReference(prefix: string): string {
   const cleanPrefix = prefix.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 6);
   const stamp = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const rand = secureRandomToken(6);
   return `${cleanPrefix}-${stamp}-${rand}`;
 }
+

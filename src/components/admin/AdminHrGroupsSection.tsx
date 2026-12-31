@@ -344,22 +344,22 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
     return (
       <div className="space-y-6">
         {/* Real-Time Admin Alerts Feed */}
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-6 space-y-4">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-6 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <Bell className="w-5 h-5 text-[#E6B949]" />
-              <h2 className="text-base font-bold text-white font-display">
+              <Bell className="w-5 h-5 text-[#1E40AF]" />
+              <h2 className="text-base font-bold text-[#0F172A] font-display">
                 Alertes temps réel ({unreadAlerts.length} non lue{unreadAlerts.length > 1 ? 's' : ''})
               </h2>
             </div>
           </div>
 
           {alerts.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">
+            <p className="text-xs text-[#64748B] py-4 text-center">
               Aucune alerte employé ou groupe enregistrée pour le moment.
             </p>
           ) : (
-            <div className="divide-y divide-white/10">
+            <div className="divide-y divide-[#E2E8F0]">
               {alerts.slice(0, 20).map((alert) => (
                 <div
                   key={alert.id}
@@ -368,11 +368,11 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                   }`}
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <p className="font-semibold text-white">
+                    <p className="font-semibold text-[#0F172A]">
                       {alert.title} ·{' '}
-                      <span className="text-[#E6B949]">{alert.userName}</span>
+                      <span className="text-[#1E40AF]">{alert.userName}</span>
                     </p>
-                    <p className="text-slate-300">{alert.message}</p>
+                    <p className="text-[#475569]">{alert.message}</p>
                     <p className="text-[11px] font-mono text-slate-500">
                       {new Date(alert.createdAtMs).toLocaleString('fr-FR')} · Cible : {alert.targetId}
                     </p>
@@ -382,7 +382,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                       type="button"
                       disabled={readingAlertId === alert.id}
                       onClick={() => void handleMarkAlertRead(alert.id)}
-                      className="px-3 py-1.5 rounded-lg border border-white/15 text-[11px] font-semibold text-slate-200 hover:bg-white/10 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] text-[11px] font-semibold text-[#1E293B] hover:bg-[#F1F5F9] cursor-pointer"
                     >
                       Marquer traité
                     </button>
@@ -394,14 +394,14 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
         </div>
 
         {/* Official Main Branch (Slot 1/4 exclusively for employees) */}
-        <div className="rounded-2xl bg-[#0B152A] border border-[#E6B949]/35 p-6 space-y-4">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#BFDBFE] p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <Building2 className="w-5 h-5 text-[#E6B949]" />
+            <Building2 className="w-5 h-5 text-[#1E40AF]" />
             <div>
-              <h3 className="text-base font-bold text-white font-display">
+              <h3 className="text-base font-bold text-[#0F172A] font-display">
                 Branche principale officielle (réservée uniquement aux employés)
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#64748B]">
                 Emplacement 1/4 verrouillé. Visible exclusivement par les employés sous contrat actif.
               </p>
             </div>
@@ -414,12 +414,12 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
               value={branchName}
               onChange={(e) => setBranchName(e.target.value)}
               placeholder="Nom de la branche"
-              className="bg-[#060D1E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E6B949]"
+              className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
             />
             <select
               value={branchPlatform}
               onChange={(e) => setBranchPlatform(e.target.value as 'whatsapp' | 'telegram' | 'other')}
-              className="bg-[#060D1E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#E6B949]"
+              className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
             >
               <option value="whatsapp">WhatsApp</option>
               <option value="telegram">Telegram</option>
@@ -431,7 +431,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
               value={branchUrl}
               onChange={(e) => setBranchUrl(e.target.value)}
               placeholder="https://chat.whatsapp.com/..."
-              className="bg-[#060D1E] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E6B949]"
+              className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
             />
             <div className="flex gap-2">
               <input
@@ -440,12 +440,12 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                 value={branchMembers}
                 onChange={(e) => setBranchMembers(e.target.value)}
                 aria-label="Nombre de membres"
-                className="w-20 bg-[#060D1E] border border-white/15 rounded-xl px-2 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#E6B949]"
+                className="w-20 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2 py-2 text-xs font-mono text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
               />
               <button
                 type="submit"
                 disabled={savingBranch}
-                className="flex-1 rounded-xl bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] text-xs font-extrabold cursor-pointer disabled:opacity-60 px-3"
+                className="flex-1 rounded-xl bg-[#1E40AF] text-white text-xs font-extrabold cursor-pointer disabled:opacity-60 px-3"
               >
                 {savingBranch ? '...' : 'Publier'}
               </button>
@@ -454,16 +454,16 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
         </div>
 
         {/* Client Groups Validation Queue */}
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-6 space-y-4">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-6 space-y-4">
           <div className="flex items-center gap-2.5">
-            <Users className="w-5 h-5 text-[#E6B949]" />
-            <h3 className="text-base font-bold text-white font-display">
+            <Users className="w-5 h-5 text-[#1E40AF]" />
+            <h3 className="text-base font-bold text-[#0F172A] font-display">
               Groupes clients soumis par les employés ({clientGroups.length})
             </h3>
           </div>
 
           {clientGroups.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">
+            <p className="text-xs text-[#64748B] py-4 text-center">
               Aucun groupe client soumis pour validation.
             </p>
           ) : (
@@ -474,23 +474,23 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                 return (
                   <div
                     key={g.id}
-                    className="rounded-xl bg-[#060D1E] border border-white/10 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+                    className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
                   >
                     <div className="min-w-0 space-y-1">
-                      <p className="font-bold text-white">
+                      <p className="font-bold text-[#0F172A]">
                         {g.name}{' '}
-                        <span className="font-normal text-slate-400">
+                        <span className="font-normal text-[#64748B]">
                           · {g.ownerName} · {g.platform.toUpperCase()}
                         </span>
                       </p>
-                      <p className="font-mono text-[11px] text-slate-400 truncate">{g.inviteUrl}</p>
+                      <p className="font-mono text-[11px] text-[#64748B] truncate">{g.inviteUrl}</p>
                       <p
                         className={`text-[11px] font-semibold ${
                           status === 'approved'
-                            ? 'text-emerald-400'
+                            ? 'text-emerald-700'
                             : status === 'rejected'
-                              ? 'text-rose-400'
-                              : 'text-amber-300'
+                              ? 'text-rose-700'
+                              : 'text-amber-800'
                         }`}
                       >
                         {status === 'approved'
@@ -509,7 +509,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           setGroupNumbers((prev) => ({ ...prev, [g.id]: e.target.value }))
                         }
                         placeholder="KC-GRP-001"
-                        className="w-28 bg-[#0B152A] border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white focus:outline-none focus:border-[#E6B949]"
+                        className="w-28 bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
                       />
                       <input
                         type="text"
@@ -518,7 +518,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           setGroupNotes((prev) => ({ ...prev, [g.id]: e.target.value }))
                         }
                         placeholder="Note admin"
-                        className="w-36 bg-[#0B152A] border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-[#E6B949]"
+                        className="w-36 bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-[11px] text-[#0F172A] focus:outline-none focus:border-[#BFDBFE]"
                       />
                       <button
                         type="button"
@@ -554,38 +554,38 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
     <div className="space-y-6">
       {/* Phase 1 KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-[#0B152A] border border-[#E6B949]/35 p-5">
-          <p className="text-xs text-slate-400">Places occupées Phase 1</p>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-[#E6B949] mt-1">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#BFDBFE] p-5">
+          <p className="text-xs text-[#64748B]">Places occupées Phase 1</p>
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-[#1E40AF] mt-1">
             {activeCount} / {PHASE1_MAX_EMPLOYEES}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">
+          <p className="text-[11px] text-[#64748B] mt-1">
             {PHASE1_MAX_EMPLOYEES - activeCount} place(s) disponible(s)
           </p>
         </div>
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-5">
-          <p className="text-xs text-slate-400">Masse salariale mensuelle engagée</p>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-white mt-1">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-5">
+          <p className="text-xs text-[#64748B]">Masse salariale mensuelle engagée</p>
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-[#0F172A] mt-1">
             {formatFCFA(totalMonthlyPayroll)}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Versée uniquement après validation</p>
+          <p className="text-[11px] text-[#64748B] mt-1">Versée uniquement après validation</p>
         </div>
-        <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-5">
-          <p className="text-xs text-slate-400">Alertes groupes en attente</p>
-          <p className="text-2xl font-extrabold font-mono tabular-nums text-amber-300 mt-1">
+        <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-5">
+          <p className="text-xs text-[#64748B]">Alertes groupes en attente</p>
+          <p className="text-2xl font-extrabold font-mono tabular-nums text-amber-800 mt-1">
             {clientGroups.filter((g) => (g.approvalStatus || 'approved') === 'pending_admin_approval').length}
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">Max 3 groupes clients / employé</p>
+          <p className="text-[11px] text-[#64748B] mt-1">Max 3 groupes clients / employé</p>
         </div>
       </div>
 
       {/* 4 Progressive Positions + AI Target Authorization */}
-      <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-6 space-y-5">
+      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-6 space-y-5">
         <div>
-          <h2 className="text-base font-bold text-white font-display">
+          <h2 className="text-base font-bold text-[#0F172A] font-display">
             4 postes progressifs Phase 1 — Objectifs IA &amp; Autorisation Admin
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-[#64748B] mt-0.5">
             Utilisez l’IA pour proposer des objectifs mensuels de capital et bénéfices, ajustez-les librement puis cliquez sur Autoriser pour les publier.
           </p>
         </div>
@@ -595,11 +595,11 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
             const draft = getDraftForPos(pos);
             const seatUsed = activeContracts.filter((c) => c.positionId === pos.id).length;
             return (
-              <div key={pos.id} className="rounded-xl bg-[#060D1E] border border-white/10 p-5 space-y-3 text-xs">
+              <div key={pos.id} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white">{pos.title}</h3>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <h3 className="text-sm font-bold text-[#0F172A]">{pos.title}</h3>
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
                       {formatFCFA(pos.monthlySalaryFcfa)} / mois · {seatUsed}/{pos.maxSeats} places
                     </p>
                   </div>
@@ -607,7 +607,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                     type="button"
                     disabled={busyPosId === pos.id}
                     onClick={() => void handleSuggestAiTargets(pos)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E6B949]/15 border border-[#E6B949]/40 text-[#E6B949] font-semibold hover:bg-[#E6B949]/25 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] font-semibold hover:bg-[#EFF6FF] cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{busyPosId === pos.id ? 'Analyse...' : 'Proposer via IA'}</span>
@@ -616,7 +616,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Obj. Capital (FCFA)</label>
+                    <label className="text-[10px] text-[#64748B] block">Obj. Capital (FCFA)</label>
                     <input
                       type="number"
                       value={draft.capital}
@@ -626,11 +626,11 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           [pos.id]: { ...draft, capital: e.target.value },
                         }))
                       }
-                      className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-[11px] text-white"
+                      className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2 py-1.5 font-mono text-[11px] text-[#0F172A]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Obj. Bénéfice (FCFA)</label>
+                    <label className="text-[10px] text-[#64748B] block">Obj. Bénéfice (FCFA)</label>
                     <input
                       type="number"
                       value={draft.profit}
@@ -640,11 +640,11 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           [pos.id]: { ...draft, profit: e.target.value },
                         }))
                       }
-                      className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-[11px] text-emerald-300"
+                      className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2 py-1.5 font-mono text-[11px] text-emerald-700"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Invest. actifs</label>
+                    <label className="text-[10px] text-[#64748B] block">Invest. actifs</label>
                     <input
                       type="number"
                       value={draft.investors}
@@ -654,14 +654,14 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           [pos.id]: { ...draft, investors: e.target.value },
                         }))
                       }
-                      className="w-full bg-[#0B152A] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-[11px] text-white"
+                      className="w-full bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2 py-1.5 font-mono text-[11px] text-[#0F172A]"
                     />
                   </div>
                 </div>
 
                 {draft.proposal?.rationale && (
-                  <p className="text-[11px] text-slate-300 leading-relaxed border-t border-white/10 pt-2">
-                    <strong className="text-[#E6B949]">IA :</strong> {draft.proposal.rationale}
+                  <p className="text-[11px] text-[#475569] leading-relaxed border-t border-[#E2E8F0] pt-2">
+                    <strong className="text-[#1E40AF]">IA :</strong> {draft.proposal.rationale}
                   </p>
                 )}
 
@@ -673,7 +673,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                     type="button"
                     disabled={savingPosId === pos.id}
                     onClick={() => void handleAuthorizeTargets(pos)}
-                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] font-bold cursor-pointer disabled:opacity-60"
+                    className="px-3 py-1.5 rounded-lg bg-[#1E40AF] text-white font-bold cursor-pointer disabled:opacity-60"
                   >
                     {savingPosId === pos.id ? 'Publication...' : 'Autoriser et publier'}
                   </button>
@@ -685,10 +685,10 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
       </div>
 
       {/* Direct Nomination Form */}
-      <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-6 space-y-4">
+      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-6 space-y-4">
         <div className="flex items-center gap-2.5">
-          <UserPlus className="w-5 h-5 text-[#E6B949]" />
-          <h3 className="text-base font-bold text-white font-display">
+          <UserPlus className="w-5 h-5 text-[#1E40AF]" />
+          <h3 className="text-base font-bold text-[#0F172A] font-display">
             Nommer ou promouvoir un employé Phase 1
           </h3>
         </div>
@@ -698,7 +698,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
             required
             value={nominateUid}
             onChange={(e) => setNominateUid(e.target.value)}
-            className="bg-[#060D1E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
+            className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0F172A]"
           >
             <option value="">Sélectionner un utilisateur...</option>
             {users.map((u) => (
@@ -711,7 +711,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
           <select
             value={nominatePosId}
             onChange={(e) => setNominatePosId(e.target.value as EmployeePositionId)}
-            className="bg-[#060D1E] border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
+            className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0F172A]"
           >
             {orderedPositions.map((pos) => (
               <option key={pos.id} value={pos.id}>
@@ -723,7 +723,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
           <button
             type="submit"
             disabled={nominating || activeCount >= PHASE1_MAX_EMPLOYEES}
-            className="rounded-xl bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] text-xs font-extrabold py-2 px-4 cursor-pointer disabled:opacity-50"
+            className="rounded-xl bg-[#1E40AF] text-white text-xs font-extrabold py-2 px-4 cursor-pointer disabled:opacity-50"
           >
             {nominating ? 'Activation...' : 'Activer le contrat Phase 1'}
           </button>
@@ -731,12 +731,12 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
       </div>
 
       {/* Contracts & Payroll Table */}
-      <div className="rounded-2xl bg-[#0B152A] border border-white/10 p-6 space-y-4">
-        <h3 className="text-base font-bold text-white font-display">
+      <div className="rounded-2xl bg-[#FFFFFF] border border-[#E2E8F0] p-6 space-y-4">
+        <h3 className="text-base font-bold text-[#0F172A] font-display">
           Contrats employés &amp; Candidatures ({contracts.length})
         </h3>
         {contracts.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">
+          <p className="text-xs text-[#64748B] py-4 text-center">
             Aucun contrat employé créé pour le moment.
           </p>
         ) : (
@@ -753,24 +753,24 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
               return (
                 <div
                   key={c.userId}
-                  className="rounded-xl bg-[#060D1E] border border-white/10 p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 text-xs"
+                  className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 text-xs"
                 >
                   <div className="space-y-1 min-w-0">
-                    <p className="font-bold text-white">
+                    <p className="font-bold text-[#0F172A]">
                       {c.userName}{' '}
-                      <span className="font-mono text-[#E6B949]">· {c.contractNumber}</span>
+                      <span className="font-mono text-[#1E40AF]">· {c.contractNumber}</span>
                     </p>
-                    <p className="text-slate-300">
+                    <p className="text-[#475569]">
                       {c.positionTitle} · {formatFCFA(c.monthlySalaryFcfa)} / mois ·{' '}
                       {c.termsAccepted ? 'Signé' : 'Signature attendue'}
                     </p>
                     <p
                       className={`text-[11px] font-semibold ${
                         c.status === 'active'
-                          ? 'text-emerald-400'
+                          ? 'text-emerald-700'
                           : c.status === 'pending_approval'
-                            ? 'text-amber-300'
-                            : 'text-rose-400'
+                            ? 'text-amber-800'
+                            : 'text-rose-700'
                       }`}
                     >
                       Statut : {c.status}
@@ -789,7 +789,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                       }
                       aria-label="Capital réalisé"
                       placeholder="Capital réalisé"
-                      className="w-28 bg-[#0B152A] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-[11px] text-white"
+                      className="w-28 bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2 py-1.5 font-mono text-[11px] text-[#0F172A]"
                     />
                     <input
                       type="number"
@@ -802,7 +802,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                       }
                       aria-label="Bénéfice réalisé"
                       placeholder="Bénéfice réalisé"
-                      className="w-28 bg-[#0B152A] border border-white/15 rounded-lg px-2 py-1.5 font-mono text-[11px] text-emerald-300"
+                      className="w-28 bg-[#FFFFFF] border border-[#E2E8F0] rounded-lg px-2 py-1.5 font-mono text-[11px] text-emerald-700"
                     />
 
                     {c.status === 'pending_approval' ? (
@@ -820,7 +820,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           type="button"
                           disabled={busyContractUid === c.userId}
                           onClick={() => void handleSaveContractProgress(c, 'active')}
-                          className="px-3 py-1.5 rounded-lg border border-white/20 text-white font-semibold hover:bg-white/10 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[#0F172A] font-semibold hover:bg-[#F1F5F9] cursor-pointer"
                         >
                           Enregistrer
                         </button>
@@ -828,7 +828,7 @@ export const AdminHrGroupsSection: React.FC<AdminHrGroupsSectionProps> = ({
                           type="button"
                           disabled={payingUid === c.userId || paidThisMonth}
                           onClick={() => void handlePayEmployee(c)}
-                          className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F3CA62] to-[#C99A2E] text-[#081124] font-bold cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1.5 rounded-lg bg-[#1E40AF] text-white font-bold cursor-pointer disabled:opacity-50"
                         >
                           {paidThisMonth ? `Payé ${currentMonthKey}` : `Payer ${formatFCFA(c.monthlySalaryFcfa)}`}
                         </button>

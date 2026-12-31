@@ -71,51 +71,51 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
     <div className="space-y-6">
       {/* Top Security Posture Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-gradient-to-br from-[#065F46] to-[#043D2D] border border-emerald-400/25 p-5 space-y-2">
-          <div className="flex items-center justify-between text-emerald-100">
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 space-y-2">
+          <div className="flex items-center justify-between text-emerald-800">
             <span className="text-xs font-semibold">Authentification Google</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
           </div>
-          <p className="text-lg font-extrabold text-white">
+          <p className="text-lg font-extrabold text-[#0F172A]">
             {emailVerified ? 'Session vérifiée' : 'Vérification requise'}
           </p>
-          <p className="text-xs text-emerald-100/80 truncate">{profile.email}</p>
+          <p className="text-xs text-emerald-800 truncate">{profile.email}</p>
         </div>
 
         <div
           className={`rounded-2xl border p-5 space-y-2 ${
             reconciled.isLedgerConsistent
-              ? 'bg-gradient-to-br from-[#10234A] to-[#081226] border-blue-400/30'
-              : 'bg-gradient-to-br from-[#78350F] to-[#451A03] border-amber-400/40'
+              ? 'bg-[#EFF6FF] border-[#BFDBFE]'
+              : 'bg-amber-50 border-amber-200'
           }`}
         >
-          <div className="flex items-center justify-between text-blue-100">
+          <div className={`flex items-center justify-between ${reconciled.isLedgerConsistent ? 'text-[#1E40AF]' : 'text-amber-800'}`}>
             <span className="text-xs font-semibold">Réconciliation Grand Livre</span>
             {reconciled.isLedgerConsistent ? (
-              <ShieldCheck className="w-4 h-4 text-[#38BDF8]" />
+              <ShieldCheck className="w-4 h-4 text-[#1E40AF]" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-amber-300" />
+              <AlertTriangle className="w-4 h-4 text-amber-800" />
             )}
           </div>
-          <p className="text-lg font-extrabold text-white font-mono tabular-nums">
+          <p className="text-lg font-extrabold text-[#0F172A] font-mono tabular-nums">
             {reconciled.isLedgerConsistent
               ? '0 FCFA d’écart'
               : `${formatFCFA(reconciled.ledgerDrift)} d’écart`}
           </p>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#475569]">
             {reconciled.confirmedCount} confirmées · {reconciled.pendingCount} en attente
           </p>
         </div>
 
-        <div className="rounded-2xl bg-gradient-to-br from-[#23324D] to-[#141F33] border border-slate-400/25 p-5 space-y-2">
-          <div className="flex items-center justify-between text-slate-200">
+        <div className="rounded-2xl bg-gradient-to-br from-[#F8FAFC] to-[#FFFFFF] border border-[#E2E8F0] p-5 space-y-2">
+          <div className="flex items-center justify-between text-[#1E293B]">
             <span className="text-xs font-semibold">Paiements sécurisés</span>
-            <Lock className="w-4 h-4 text-[#E6B949]" />
+            <Lock className="w-4 h-4 text-[#1E40AF]" />
           </div>
-          <p className="text-lg font-extrabold text-white">
+          <p className="text-lg font-extrabold text-[#0F172A]">
             {pawaPayState.isConfigured ? 'Disponible' : 'Sur validation'}
           </p>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#475569]">
             Vérification effectuée exclusivement côté serveur
           </p>
         </div>
@@ -123,10 +123,10 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
 
       {/* Active Protections & Residual Architecture Audit */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 bg-[#0B152A] border border-white/10 rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            <h2 className="text-base font-bold text-white tracking-tight">
+            <ShieldCheck className="w-5 h-5 text-emerald-700" />
+            <h2 className="text-base font-bold text-[#0F172A] tracking-tight">
               Contrôles défensifs vérifiés
             </h2>
           </div>
@@ -135,24 +135,24 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
             {protections.map((item) => (
               <div
                 key={item.title}
-                className="rounded-xl bg-[#070E1F] border border-white/10 p-4 space-y-1.5"
+                className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-4 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-white">{item.title}</h3>
-                  <span className="text-[11px] font-semibold text-emerald-400 shrink-0">
+                  <h3 className="text-xs font-bold text-[#0F172A]">{item.title}</h3>
+                  <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
                     {item.status}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed">{item.detail}</p>
+                <p className="text-xs text-[#64748B] leading-relaxed">{item.detail}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-[#0B152A] border border-white/10 rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-[#E6B949]" />
-            <h2 className="text-base font-bold text-white tracking-tight">
+            <ShieldAlert className="w-5 h-5 text-[#1E40AF]" />
+            <h2 className="text-base font-bold text-[#0F172A] tracking-tight">
               Évaluation des risques & feuille de route serveur
             </h2>
           </div>
@@ -161,21 +161,21 @@ export const SecuritySection: React.FC<SecuritySectionProps> = ({
             {residualRisks.map((risk) => (
               <div
                 key={risk.title}
-                className="rounded-xl bg-[#11192C] border border-amber-400/25 p-4 space-y-1.5"
+                className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-1.5"
               >
-                <span className="text-[11px] font-semibold text-[#E6B949] block">
+                <span className="text-[11px] font-semibold text-[#1E40AF] block">
                   {risk.level}
                 </span>
-                <h3 className="text-xs font-bold text-white">{risk.title}</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">{risk.detail}</p>
+                <h3 className="text-xs font-bold text-[#0F172A]">{risk.title}</h3>
+                <p className="text-xs text-[#475569] leading-relaxed">{risk.detail}</p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-xl bg-[#070E1F] border border-white/10 p-4 flex items-start gap-3">
-            <Database className="w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5" />
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Votre identifiant UID <span className="font-mono text-white">{profile.uid.slice(0, 12)}…</span> reste strictement cloisonné par les règles propriétaire Firestore.
+          <div className="rounded-xl bg-[#FFFFFF] border border-[#E2E8F0] p-4 flex items-start gap-3">
+            <Database className="w-4 h-4 text-[#1E40AF] shrink-0 mt-0.5" />
+            <p className="text-xs text-[#475569] leading-relaxed">
+              Votre identifiant UID <span className="font-mono text-[#0F172A]">{profile.uid.slice(0, 12)}…</span> reste strictement cloisonné par les règles propriétaire Firestore.
             </p>
           </div>
         </div>
