@@ -27,6 +27,7 @@ import {
 import { maskDisplayNameForCommunity, maskPhoneNumber } from '../utils/authRoles';
 import { checkActionVelocity, logSecurityEventSilently } from './antiCheatService';
 import { makeSecureId } from '../utils/cryptoRandom';
+import { apiUrl } from '../utils/apiUrl';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_ORIGINAL_FILE_BYTES = 10 * 1024 * 1024;
@@ -121,7 +122,7 @@ export async function requestAiProofPreAudit(params: {
 
   try {
     const idToken = await user.getIdToken();
-    const res = await fetch('/api/assistant/audit-proof', {
+    const res = await fetch(apiUrl('/api/assistant/audit-proof'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

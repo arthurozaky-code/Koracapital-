@@ -1,4 +1,5 @@
 import { DisplayCurrencyCode, GlobalCountry, MobileOperatorId } from '../types/kora';
+import { apiUrl } from '../utils/apiUrl';
 
 export interface DisplayCurrencyMeta {
   code: DisplayCurrencyCode;
@@ -267,7 +268,7 @@ const COUNTRY_BY_CODE = new Map(GLOBAL_COUNTRIES.map((c) => [c.code, c]));
  */
 export async function fetchEligibleCountries(): Promise<GlobalCountry[]> {
   try {
-    const res = await fetch('/api/countries/eligible');
+    const res = await fetch(apiUrl('/api/countries/eligible'));
     if (!res.ok) return GLOBAL_COUNTRIES;
     const payload = (await res.json()) as {
       countries?: Array<{ code?: string; name?: string; currency?: string }>;

@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
+import { normalizeAndroidCertificateFingerprint } from './src/utils/androidAssetLinks';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -173,6 +174,12 @@ const marketLimiter = new RateLimiter(120, 60_000);
 const tradingAiLimiter = new RateLimiter(24, 60_000);
 const saspayLimiter = new RateLimiter(40, 60_000);
 const saspayWebhookLimiter = new RateLimiter(180, 60_000);
+const allowedApiOrigins = new Set(
+  (process.env.CORS_ALLOWED_ORIGINS || 'https://arthurozaky-code.github.io')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 
 // Catalog of documented SasPay webhook events
 const SASPAY_WEBHOOK_EVENTS = new Set([
@@ -743,29 +750,43 @@ async function createApp() {
     defaultJsonParser(req, res, next);
   });
 
-  // Basic origin check for browser API mutations (skip signed server-to-server webhook endpoint)
+  // Allow the GitHub Pages client to call this API while retaining same-origin checks.
   app.use('/api', (req, res, next) => {
     if (req.path === '/webhooks/saspay') {
       next();
       return;
     }
-    if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE') {
-      const origin = req.headers.origin;
-      if (origin) {
-        try {
-          const originHost = new URL(origin).host;
-          const forwardedHost = typeof req.headers['x-forwarded-host'] === 'string'
-            ? req.headers['x-forwarded-host'].split(',')[0].trim()
-            : req.headers.host;
-          if (forwardedHost && originHost !== forwardedHost) {
-            res.status(403).json({ error: 'Origine non autorisée.' });
-            return;
-          }
-        } catch {
-          res.status(403).json({ error: 'Origine invalide.' });
-          return;
-        }
-      }
+    const origin = req.get('Origin');
+    if (!origin) {
+      next();
+      return;
+    }
+
+    let originUrl: URL;
+    try {
+      originUrl = new URL(origin);
+    } catch {
+      res.status(403).json({ error: 'Origine invalide.' });
+      return;
+    }
+
+    const forwardedHost = typeof req.headers['x-forwarded-host'] === 'string'
+      ? req.headers['x-forwarded-host'].split(',')[0].trim()
+      : req.headers.host;
+    const isSameOrigin = Boolean(forwardedHost && originUrl.host === forwardedHost);
+    if (!isSameOrigin && !allowedApiOrigins.has(originUrl.origin)) {
+      res.status(403).json({ error: 'Origine non autorisée.' });
+      return;
+    }
+
+    res.setHeader('Access-Control-Allow-Origin', originUrl.origin);
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key');
+      res.setHeader('Access-Control-Max-Age', '600');
+      res.sendStatus(204);
+      return;
     }
     next();
   });
@@ -3189,6 +3210,33 @@ Règles d'évaluation :
     }
     const result = await sendTestAdminPush();
     res.json({ ok: true, ...result });
+  });
+
+  app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+    const packageName = (process.env.ANDROID_PACKAGE_NAME || 'com.koracapital.cemac.app').trim();
+    const rawFingerprint = (process.env.ANDROID_SHA256_CERT_FINGERPRINT || '').trim();
+    const fingerprint = normalizeAndroidCertificateFingerprint(rawFingerprint);
+
+    if (!fingerprint) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(503).json({
+        error: 'Android Digital Asset Links non configurés.',
+        code: 'android_assetlinks_not_configured',
+      });
+      return;
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.json([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          package_name: packageName,
+          sha256_cert_fingerprints: [fingerprint],
+        },
+      },
+    ]);
   });
 
   // Mount Vite middleware in dev, or serve dist/ in production

@@ -6,6 +6,7 @@ import newsLoango from '../assets/images/news_loango_gabon_1798407842468.webp';
 import newsCity from '../assets/images/news_cemac_city_1798407842512.webp';
 import { auth } from '../firebase';
 import { NewsArticle, NewsImageKey } from '../types/kora';
+import { apiUrl } from '../utils/apiUrl';
 
 export const NEWS_IMAGE_MAP: Record<NewsImageKey, string> = {
   kribi: newsKribi,
@@ -43,7 +44,7 @@ async function getAuthHeaders(): Promise<HeadersInit> {
 
 export async function fetchLatestNews(): Promise<NewsFeedResponse> {
   const headers = await getAuthHeaders();
-  const res = await fetch('/api/news/latest', { method: 'GET', headers });
+  const res = await fetch(apiUrl('/api/news/latest'), { method: 'GET', headers });
   const json = (await res.json().catch(() => ({}))) as Partial<NewsFeedResponse> & {
     error?: string;
   };
@@ -61,7 +62,7 @@ export async function fetchLatestNews(): Promise<NewsFeedResponse> {
 // Admin-only manual refresh endpoint (verified zakylarson6@gmail.com)
 export async function generateFreshNews(): Promise<NewsFeedResponse> {
   const headers = await getAuthHeaders();
-  const res = await fetch('/api/news/generate', { method: 'POST', headers });
+  const res = await fetch(apiUrl('/api/news/generate'), { method: 'POST', headers });
   const json = (await res.json().catch(() => ({}))) as Partial<NewsFeedResponse> & {
     error?: string;
   };

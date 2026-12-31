@@ -84,6 +84,7 @@ import {
   UserProfile,
 } from '../../types/kora';
 import { isLarsonAdmin } from '../../utils/authRoles';
+import { apiUrl } from '../../utils/apiUrl';
 import { DEFAULT_SASPAY_SETTINGS, fetchSasPayServerConfig } from '../../services/saspayService';
 import {
   SasPayConfigState,
@@ -176,7 +177,7 @@ const AdminDashboardInner: React.FC<AdminDashboardProps> = ({
     setDownloadingDoc(true);
     try {
       const token = await user.getIdToken();
-      const resp = await fetch('/api/admin/documentation/download', {
+      const resp = await fetch(apiUrl('/api/admin/documentation/download'), {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!resp.ok) {

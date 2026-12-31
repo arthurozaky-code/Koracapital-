@@ -1,16 +1,18 @@
-# Déploiement KoraCapital via GitHub privé & Render
+# Déploiement KoraCapital via GitHub Pages & Render
 
-Ce guide permet de mettre **KoraCapital** en ligne sur une vraie adresse **HTTPS publique** afin d'activer la connexion client et de valider le webhook de paiement dans `app.saspay.me`.
+Le frontend KoraCapital est publié sur GitHub Pages à l’adresse **https://arthurozaky-code.github.io/Koracapital-/**. L’API reste hébergée sur Render et l’application mobile s’installe comme PWA depuis le navigateur.
 
 > **Sécurité** : ne placez **jamais** de clé API, de fichier `.env` ou de secret de signature dans GitHub. Toutes les valeurs secrètes se saisissent uniquement dans **Render → Environment**.
 
 ---
 
-## 1. Envoyer le projet vers un dépôt GitHub privé
+## 1. Envoyer le projet vers un dépôt GitHub
 
 1. Dans AI Studio, cliquez sur le bouton **GitHub**.
-2. Créez un nouveau dépôt **privé** (par exemple `koracapital`).
+2. Créez ou sélectionnez le dépôt GitHub `arthurozaky-code/Koracapital-`.
 3. Validez la synchronisation. Le fichier `.gitignore` exclut automatiquement `.env*`, les clés (`*.pem`, `*.key`, `*.jks`) et tout fichier de compte de service Firebase.
+
+Après chaque push sur `main`, `.github/workflows/deploy-pages.yml` construit et publie le frontend. Dans **GitHub → Settings → Pages**, la source doit être **GitHub Actions**.
 
 ---
 
@@ -34,7 +36,8 @@ Dans **Render → votre service → Environment**, renseignez :
 | Variable | Valeur à saisir |
 | --- | --- |
 | `NODE_ENV` | `production` |
-| `APP_URL` | L'URL HTTPS exacte attribuée par Render (ex. `https://koracapital.onrender.com`, **sans `/` final**) |
+| `APP_URL` | `https://arthurozaky-code.github.io/Koracapital-` — URL du frontend public |
+| `CORS_ALLOWED_ORIGINS` | `https://arthurozaky-code.github.io` — origine GitHub Pages, sans le chemin du dépôt |
 | `GEMINI_API_KEY` | Votre clé API Gemini (pour l'Assistante IA) |
 | `SASPAY_API_KEY` | Votre clé serveur SasPay (`sk_test_...` en test, `sk_live_...` en production) |
 | `SASPAY_WEBHOOK_SECRET` | Votre secret HMAC-SHA256 hexadécimal (64 caractères) |
@@ -46,14 +49,20 @@ Cliquez sur **Save Changes** (Render redéploie automatiquement le serveur).
 
 ## 4. Autoriser le domaine dans Firebase Authentication
 
-Pour que la connexion Google fonctionne sur votre nouvelle URL Render :
+Pour que la connexion Google fonctionne sur le frontend GitHub Pages :
 
 1. Ouvrez **Firebase Console** → projet `KoraCapital` → **Authentication → Settings → Authorized domains**.
-2. Cliquez sur **Add domain** et ajoutez uniquement le nom d'hôte Render (ex. `koracapital.onrender.com`, sans `https://` ni `/`).
+2. Cliquez sur **Add domain** et ajoutez `arthurozaky-code.github.io` (sans `https://` ni le chemin `/Koracapital-/`). Si l’URL Render sert aussi directement le frontend, ajoutez également son nom d’hôte.
 
 ---
 
-## 5. Vérifier et enregistrer le webhook dans SasPay
+## 5. Installation Android
+
+L’application est distribuée comme **PWA** : ouvrez l’URL GitHub Pages dans Chrome ou Edge, puis choisissez **Installer l’application**. Sur iPhone/iPad, utilisez Safari → **Partager** → **Sur l’écran d’accueil**. Aucun APK signé n’est encore publié ; l’écran d’installation ne doit pas être interprété comme un lien de téléchargement APK.
+
+---
+
+## 6. Vérifier et enregistrer le webhook dans SasPay
 
 1. Ouvrez dans un onglet privé :
    - `https://<votre-service>.onrender.com/api/health` → doit afficher `{"status":"ok",...}`
@@ -65,7 +74,7 @@ Pour que la connexion Google fonctionne sur votre nouvelle URL Render :
 
 ---
 
-## 6. Points d'attention en production
+## 7. Points d'attention en production
 
 - **Plan gratuit Render** : le serveur se met en veille après **15 minutes** d'inactivité (le premier appel prend ~30–50 s). Ouvrez l'URL `/api/webhooks/saspay` juste avant de cliquer « Ajouter l'endpoint » dans SasPay pour que le serveur soit bien réveillé. Pour un encaissement continu sans latence, passez au plan Starter (toujours actif).
 - **Retraits automatiques via API SasPay** : si vous déclenchez des payouts depuis Render, pensez à ajouter les adresses IP sortantes de Render dans la liste blanche de votre tableau de bord SasPay.

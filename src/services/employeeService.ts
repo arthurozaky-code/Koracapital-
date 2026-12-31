@@ -30,6 +30,7 @@ import {
 } from '../types/kora';
 import { issueEmployeeInviteCode } from './employeeOpsService';
 import { makeSecureId } from '../utils/cryptoRandom';
+import { apiUrl } from '../utils/apiUrl';
 
 function cleanText(raw: string, maxLen: number): string {
   return raw.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
@@ -313,7 +314,7 @@ export async function requestAiPositionTargets(params: {
   }
   const token = await currentUser.getIdToken();
 
-  const res = await fetch('/api/assistant/suggest-position-targets', {
+  const res = await fetch(apiUrl('/api/assistant/suggest-position-targets'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
