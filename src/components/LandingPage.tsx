@@ -9,11 +9,13 @@ import {
   Globe2,
   HelpCircle,
   Lock,
+  Menu,
   Quote,
   ShieldCheck,
   TrendingUp,
   UserPlus,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   AMBASSADOR_MONTHLY_SALARY_FCFA,
@@ -110,6 +112,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [selectedCountryCode, setSelectedCountryCode] = useState<CemacCountryCode>('CM');
   const [proofFilter, setProofFilter] = useState<ProofFilter>('all');
   const [showMobileBar, setShowMobileBar] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
 
   const heroPlan =
@@ -187,14 +190,57 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => handlePrimaryAction()}
-            className="px-4 py-2 rounded-lg bg-[#1E40AF] hover:bg-[#1D4ED8] text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {isAuthenticated && hasProfile ? 'Mon espace' : 'Ouvrir un compte'}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handlePrimaryAction()}
+              className="hidden sm:inline-flex px-4 py-2 rounded-lg bg-[#1E40AF] hover:bg-[#1D4ED8] text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {isAuthenticated && hasProfile ? 'Mon espace' : 'Ouvrir un compte'}
+            </button>
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] text-[#0F172A] bg-[#FFFFFF] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
+        {mobileMenuOpen && (
+          <nav className="md:hidden border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3" aria-label="Navigation mobile">
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ['Produits', '#produits'],
+                ['Simulateur', '#simulateur'],
+                ['Preuves', '#preuves'],
+                ['Télétravail', '#teletravail'],
+                ['FAQ', '#faq'],
+              ].map(([label, href]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-sm font-semibold text-[#475569] hover:text-[#1E40AF] hover:border-[#BFDBFE] transition-colors"
+                >
+                  {label}
+                </a>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handlePrimaryAction();
+                }}
+                className="sm:hidden col-span-2 rounded-lg bg-[#1E40AF] px-3 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
+              >
+                {isAuthenticated && hasProfile ? 'Mon espace' : 'Ouvrir un compte'}
+              </button>
+            </div>
+          </nav>
+        )}
         {/* Global Real-Proof Scrolling Banderole */}
         <LiveProofBanderole
           proofs={publicProofs}
@@ -331,10 +377,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="mt-10 rounded-2xl bg-[#1E40AF] text-white p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-sm">
               <div className="space-y-1.5 max-w-3xl">
                 <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-blue-100">
-                  Bientôt janvier · Ne ratez pas votre nouveau départ
+                  Nouveau départ · Investissement &amp; télétravail
                 </p>
                 <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-extrabold leading-snug text-white">
-                  Bientôt janvier : vous voulez rester fauché ou venir travailler et gagner non seulement chaque jour, mais aussi chaque mois ?
+                  Vous pouvez développer un capital chaque jour tout en bâtissant une activité professionnelle encadrée.
                 </h2>
                 <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
                   Avec KoraCapital, générez des revenus quotidiens grâce à l’investissement et au Trading IA, tout en bâtissant une rémunération mensuelle régulière grâce à notre programme de télétravail encadré.

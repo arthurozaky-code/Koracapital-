@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { auth } from '../firebase';
+import { apiUrl } from '../utils/apiUrl';
 
 export const ADMIN_PUSH_OPT_IN_KEY = 'kora_admin_push_opt_in';
 
@@ -48,7 +49,7 @@ export function useAdminPushAutoSync(enabled: boolean): void {
         const user = auth.currentUser;
         if (!user || cancelled) return;
         const token = await user.getIdToken();
-        const statusRes = await fetch('/api/admin/alerts/status', {
+        const statusRes = await fetch(apiUrl('/api/admin/alerts/status'), {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!statusRes.ok || cancelled) return;
@@ -70,7 +71,7 @@ export function useAdminPushAutoSync(enabled: boolean): void {
 
         if (cancelled) return;
         const subJson = subscription.toJSON();
-        const saveRes = await fetch('/api/admin/push/subscribe', {
+        const saveRes = await fetch(apiUrl('/api/admin/push/subscribe'), {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,

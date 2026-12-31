@@ -5,8 +5,13 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
+const requestedBasePath = process.env.VITE_BASE_PATH || '/';
+const trimmedBasePath = requestedBasePath.replace(/^\/+|\/+$/g, '');
+const appBasePath = trimmedBasePath ? `/${trimmedBasePath}/` : '/';
+
 export default defineConfig(() => {
   return {
+    base: appBasePath,
     plugins: [
       react(),
       tailwindcss(),
@@ -14,7 +19,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
         manifest: {
-          id: '/',
+          id: appBasePath,
           name: 'KoraCapital — Investissement, Trading IA & Télétravail',
           short_name: 'KoraCapital',
           description: 'Plateforme d’investissement structuré en FCFA accessible à l’international, Trading IA encadré et programme de télétravail.',
@@ -22,8 +27,8 @@ export default defineConfig(() => {
           background_color: '#F8FAFC',
           display: 'standalone',
           orientation: 'portrait-primary',
-          start_url: '/',
-          scope: '/',
+          start_url: appBasePath,
+          scope: appBasePath,
           lang: 'fr',
           categories: ['finance', 'business'],
           shortcuts: [
@@ -31,39 +36,39 @@ export default defineConfig(() => {
               name: 'Mon portefeuille',
               short_name: 'Portefeuille',
               description: 'Consulter mes soldes Dépôt et Retrait',
-              url: '/?tab=wallet',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${appBasePath}?tab=wallet`,
+              icons: [{ src: `${appBasePath}pwa-192x192.png`, sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Trading IA',
               short_name: 'Trading',
               description: 'Ouvrir le terminal Trading IA 70/30',
-              url: '/?tab=trading',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${appBasePath}?tab=trading`,
+              icons: [{ src: `${appBasePath}pwa-192x192.png`, sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Parrainage',
               short_name: 'Réseau',
               description: 'Partager mon lien officiel de parrainage',
-              url: '/?tab=referrals',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: `${appBasePath}?tab=referrals`,
+              icons: [{ src: `${appBasePath}pwa-192x192.png`, sizes: '192x192', type: 'image/png' }],
             },
           ],
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${appBasePath}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${appBasePath}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${appBasePath}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -71,7 +76,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          importScripts: ['/sw-push.js'],
+          importScripts: [`${appBasePath}sw-push.js`],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],

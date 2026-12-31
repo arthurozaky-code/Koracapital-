@@ -34,6 +34,7 @@ import {
   UserProfile,
 } from '../types/kora';
 import { getEmployeeShiftStatus, getWatDateParts } from '../utils/cemacSchedule';
+import { apiUrl } from '../utils/apiUrl';
 
 export const EMPLOYEE_CODE_PATTERN = /^(KCE|KCD)-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
@@ -115,7 +116,7 @@ export async function verifyEmployeeInviteCode(rawCode: string): Promise<{
   let kind: EmployeeCodeKind = normalized.startsWith('KCD-') ? 'direction' : 'employee';
 
   try {
-    const res = await fetch('/api/employee-code/hash', {
+    const res = await fetch(apiUrl('/api/employee-code/hash'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: normalized }),
@@ -180,7 +181,7 @@ export async function issueEmployeeInviteCode(params: {
   if (!user) throw new Error('Authentification requise.');
   const token = await user.getIdToken();
 
-  const res = await fetch('/api/employee-code/issue', {
+  const res = await fetch(apiUrl('/api/employee-code/issue'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -304,7 +305,7 @@ export async function auditEmployeeInviteCodeWithAi(
   if (!user) throw new Error('Authentification administrateur requise.');
   const token = await user.getIdToken();
 
-  const res = await fetch('/api/admin/employee-code/audit', {
+  const res = await fetch(apiUrl('/api/admin/employee-code/audit'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -530,7 +531,7 @@ export async function auditEmployeeDailyReportWithAi(params: {
   if (!user) throw new Error('Authentification administrateur requise.');
   const token = await user.getIdToken();
 
-  const res = await fetch('/api/admin/employee-report/audit', {
+  const res = await fetch(apiUrl('/api/admin/employee-report/audit'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

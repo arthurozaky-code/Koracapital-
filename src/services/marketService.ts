@@ -1,4 +1,5 @@
 import { MarketCandle, MarketQuote } from '../types/kora';
+import { apiUrl } from '../utils/apiUrl';
 
 export interface MarketQuotesResponse {
   quotes: MarketQuote[];
@@ -29,7 +30,7 @@ export interface MarketCandlesResponse {
 }
 
 export async function fetchMarketQuotes(): Promise<MarketQuotesResponse> {
-  const res = await fetch('/api/market/quotes', {
+  const res = await fetch(apiUrl('/api/market/quotes'), {
     headers: { Accept: 'application/json' },
   });
   const data = (await res.json()) as MarketQuotesResponse & { error?: string };
@@ -44,7 +45,7 @@ export async function fetchMarketCandles(
   range: MarketRangeKey
 ): Promise<MarketCandlesResponse> {
   const params = new URLSearchParams({ symbol, range });
-  const res = await fetch(`/api/market/candles?${params.toString()}`, {
+  const res = await fetch(apiUrl(`/api/market/candles?${params.toString()}`), {
     headers: { Accept: 'application/json' },
   });
   const data = (await res.json()) as MarketCandlesResponse & { error?: string };

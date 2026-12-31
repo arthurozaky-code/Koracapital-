@@ -31,6 +31,7 @@ import {
   TradingWithdrawalRequest,
 } from '../types/kora';
 import { getWithdrawalWindowStatus } from '../utils/cemacSchedule';
+import { apiUrl } from '../utils/apiUrl';
 import { MarketRangeKey } from './marketService';
 
 export const TRADING_MIN_PLAN_REQUIRED_FCFA = 3500;
@@ -67,7 +68,7 @@ async function callTradingApi<T>(
 
   let res: Response;
   try {
-    res = await fetch(endpoint, {
+    res = await fetch(apiUrl(endpoint), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -130,7 +131,7 @@ export async function fetchTradingAiAnalysis(params: {
     throw new Error('Connexion requise pour lancer l’analyse IA.');
   }
   const token = await user.getIdToken();
-  const res = await fetch('/api/trading/ai-analyze', {
+  const res = await fetch(apiUrl('/api/trading/ai-analyze'), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,

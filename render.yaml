@@ -13,6 +13,12 @@ services:
         value: production
       - key: APP_URL
         sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://arthurozaky-code.github.io
+      - key: ANDROID_PACKAGE_NAME
+        value: com.koracapital.cemac.app
+      - key: ANDROID_SHA256_CERT_FINGERPRINT
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: SASPAY_API_KEY

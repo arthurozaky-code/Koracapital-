@@ -49,6 +49,7 @@ import {
   UserProfile,
 } from '../types/kora';
 import { getWithdrawalWindowStatus } from '../utils/cemacSchedule';
+import { apiUrl } from '../utils/apiUrl';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_SINGLE_TX_FCFA = 10_000_000;
@@ -112,7 +113,7 @@ async function callFinancialApi<T>(
 
   let res: Response;
   try {
-    res = await fetch(endpoint, {
+    res = await fetch(apiUrl(endpoint), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -339,7 +340,7 @@ export async function createInvestorProfile(payload: OnboardingPayload): Promise
     void currentUser
       .getIdToken()
       .then((idToken) =>
-        fetch('/api/notifications/new-signup', {
+        fetch(apiUrl('/api/notifications/new-signup'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

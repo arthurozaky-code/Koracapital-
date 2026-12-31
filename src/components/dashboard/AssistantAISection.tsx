@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Send, Trash2, User as UserIcon } from 'lucide-react';
 import { auth } from '../../firebase';
 import { ChatMessage, UserProfile } from '../../types/kora';
+import { apiUrl } from '../../utils/apiUrl';
 
 interface AssistantAISectionProps {
   profile: UserProfile;
@@ -89,7 +90,7 @@ export const AssistantAISection: React.FC<AssistantAISectionProps> = ({
         .slice(-12)
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const res = await fetch('/api/assistant/chat', {
+      const res = await fetch(apiUrl('/api/assistant/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

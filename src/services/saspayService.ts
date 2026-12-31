@@ -18,6 +18,7 @@ import {
 } from '../types/enterprise';
 import { CemacCountryCode } from '../types/kora';
 import { secureUuid } from '../utils/cryptoRandom';
+import { apiUrl } from '../utils/apiUrl';
 
 export interface SasPayApiResponsePayload {
   id: string;
@@ -94,7 +95,7 @@ async function authFetchJson<T>(url: string, init?: RequestInit): Promise<T> {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(url, { ...init, headers });
+  const res = await fetch(apiUrl(url), { ...init, headers });
   let payload: Record<string, unknown> = {};
   try {
     payload = (await res.json()) as Record<string, unknown>;

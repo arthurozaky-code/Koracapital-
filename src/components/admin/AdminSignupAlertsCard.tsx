@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, BellOff, Mail, RefreshCw, Send } from 'lucide-react';
 import { auth } from '../../firebase';
 import { ADMIN_PUSH_OPT_IN_KEY, urlBase64ToUint8Array } from '../../hooks/useAdminPushAutoSync';
+import { apiUrl } from '../../utils/apiUrl';
 
 interface AlertStatusResponse {
   resendConfigured: boolean;
@@ -40,7 +41,7 @@ export const AdminSignupAlertsCard: React.FC = () => {
     setLoading(true);
     try {
       const headers = await getTokenHeader();
-      const res = await fetch('/api/admin/alerts/status', { headers });
+      const res = await fetch(apiUrl('/api/admin/alerts/status'), { headers });
       if (!res.ok) {
         throw new Error('Impossible de charger le statut des alertes.');
       }
@@ -99,7 +100,7 @@ export const AdminSignupAlertsCard: React.FC = () => {
 
       const subJson = subscription.toJSON();
       const headers = await getTokenHeader();
-      const res = await fetch('/api/admin/push/subscribe', {
+      const res = await fetch(apiUrl('/api/admin/push/subscribe'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -146,7 +147,7 @@ export const AdminSignupAlertsCard: React.FC = () => {
       }
       if (endpoint) {
         const headers = await getTokenHeader();
-        await fetch('/api/admin/push/subscribe', {
+        await fetch(apiUrl('/api/admin/push/subscribe'), {
           method: 'DELETE',
           headers,
           body: JSON.stringify({ endpoint }),
@@ -172,7 +173,7 @@ export const AdminSignupAlertsCard: React.FC = () => {
     setFeedback(null);
     try {
       const headers = await getTokenHeader();
-      const res = await fetch('/api/admin/push/test', {
+      const res = await fetch(apiUrl('/api/admin/push/test'), {
         method: 'POST',
         headers,
       });
