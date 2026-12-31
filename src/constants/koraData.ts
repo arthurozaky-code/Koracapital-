@@ -277,11 +277,11 @@ export const REFERRAL_LEVELS = REFERRAL_QUOTA_TIERS.map((t) => ({
   bonusAmount: t.bonusAmount,
 }));
 
-export const HERO_IMAGE_URL = '/src/assets/images/hero_cemac_finance_1797398391346.webp';
-export const TELEWORK_HERO_IMAGE_URL = '/src/assets/images/hero_teletravail_cemac_1798450067786.webp';
-export const BRAND_EMBLEM_URL = '/src/assets/images/koracapital_emblem_gold_1798450061078.webp';
-export const MARKET_BANNER_IMAGE_URL = '/src/assets/images/banner_market_trading_1798300999898.webp';
-export const COMMUNITY_BANNER_IMAGE_URL = '/src/assets/images/banner_community_trust_1798300999094.webp';
+export const HERO_IMAGE_URL = '/src/assets/images/kora_banner_vision_hd_1798713614532.jpg';
+export const TELEWORK_HERO_IMAGE_URL = '/src/assets/images/kora_telework_hub_hd_1798713614370.jpg';
+export const BRAND_EMBLEM_URL = '/src/assets/images/kora_vault_emblem_hd_1798713614773.jpg';
+export const MARKET_BANNER_IMAGE_URL = '/src/assets/images/market_trading_ultra_hd_1798713613692.jpg';
+export const COMMUNITY_BANNER_IMAGE_URL = '/src/assets/images/community_trust_ultra_hd_1798713614320.jpg';
 
 export const CEMAC_COUNTRIES: CemacCountry[] = [
   {

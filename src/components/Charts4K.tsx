@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 import { formatCompactFCFA, formatFCFA } from '../constants/koraData';
 import { useProductCatalog } from '../hooks/useProductCatalog';
 import { FinancialTransaction, InvestmentContract } from '../types/kora';
@@ -123,6 +124,28 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
   const activePoint =
     hoverIdx !== null && coords[hoverIdx] ? coords[hoverIdx] : coords[coords.length - 1];
 
+  const firstVal = series[0]?.value ?? 0;
+  const lastVal = series[series.length - 1]?.value ?? 0;
+  const periodDelta = lastVal - firstVal;
+  const periodDeltaPct = firstVal > 0 ? (periodDelta / firstVal) * 100 : null;
+
+  const handleExportSeriesCsv = useCallback(() => {
+    const safeCell = (v: string | number) => {
+      const s = String(v);
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${neutralized.replaceAll('"', '""')}"`;
+    };
+    const header = ['Date', 'Solde_Confirme_FCFA', 'Flux_Net_Jour_FCFA'].join(',');
+    const rows = series.map((p) => [safeCell(p.label), safeCell(p.value), safeCell(p.confirmedDelta)].join(','));
+    const blob = new Blob([`\uFEFF${header}\n${rows.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `koracapital-evolution-${periodDays}j.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [series, periodDays]);
+
   const xLabelStep = periodDays === 7 ? 1 : periodDays === 30 ? 5 : 15;
 
   return (
@@ -133,41 +156,64 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
             <h3 className="text-base font-bold text-[#0F172A] tracking-tight">
               Vue d’ensemble du portefeuille
             </h3>
-            <p className="text-xs text-[#64748B] mt-0.5">
+            <p className="text-xs text-[#475569] mt-0.5">
               Historique réel calculé à partir des transactions confirmées ({periodDays} jours)
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1 p-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
-          {([7, 30, 90] as const).map((days) => (
-            <button
-              key={days}
-              type="button"
-              onClick={() => onPeriodChange(days)}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                periodDays === days
-                  ? 'bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]'
-                  : 'text-[#64748B] hover:text-[#0F172A] border border-transparent'
-              }`}
-            >
-              {days} derniers jours
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 p-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg">
+            {([7, 30, 90] as const).map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => onPeriodChange(days)}
+                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  periodDays === days
+                    ? 'bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]'
+                    : 'text-[#475569] hover:text-[#0F172A] border border-transparent'
+                }`}
+              >
+                {days} jours
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={handleExportSeriesCsv}
+            title="Exporter l'historique CSV"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#334155] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5 text-[#1E40AF]" />
+            <span>CSV</span>
+          </button>
         </div>
       </div>
 
       <div className="flex flex-wrap items-baseline justify-between gap-4 mb-3 pb-3 border-b border-[#E2E8F0]">
         <div>
-          <span className="text-xs text-[#64748B] block">
+          <span className="text-xs text-[#475569] block">
             {hoverIdx !== null ? `Solde confirmé · ${activePoint?.label}` : 'Solde confirmé actuel'}
           </span>
-          <span className="text-2xl font-bold text-[#0F172A] font-mono tabular-nums tracking-tight">
-            {formatFCFA(activePoint?.value ?? totalHistoricalConfirmed)}
-          </span>
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <span className="text-2xl font-bold text-[#0F172A] font-mono tabular-nums tracking-tight">
+              {formatFCFA(activePoint?.value ?? totalHistoricalConfirmed)}
+            </span>
+            <span
+              className={`text-xs font-semibold font-mono tabular-nums ${
+                periodDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {periodDelta >= 0 ? '+' : ''}
+              {formatFCFA(periodDelta)}
+              {periodDeltaPct !== null ? ` (${periodDeltaPct >= 0 ? '+' : ''}${periodDeltaPct.toFixed(1)} %)` : ''}
+              {' '}sur {periodDays} j
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-5">
           <div className="text-right">
-            <span className="text-[11px] text-[#64748B] block">Rythme contrats actifs</span>
+            <span className="text-[11px] text-[#475569] block">Rythme contrats actifs</span>
             <span className="text-sm font-semibold text-[#15803D] font-mono tabular-nums">
               {activeDailyRate > 0 ? `+${formatFCFA(activeDailyRate)} / j` : '0 FCFA / j'}
             </span>
@@ -282,6 +328,43 @@ export const PortfolioEvolutionChart: React.FC<EvolutionChartProps> = ({
               </g>
             );
           })}
+          {hoverIdx !== null && coords[hoverIdx] && (() => {
+            const pt = coords[hoverIdx];
+            const tipW = 166;
+            const tipH = 54;
+            const tx = pt.x + 12 + tipW > width - padRight ? Math.max(padLeft + 4, pt.x - tipW - 12) : pt.x + 12;
+            const ty = Math.max(padTop, Math.min(height - padBottom - tipH - 4, pt.y - tipH / 2));
+            return (
+              <g pointerEvents="none">
+                <rect
+                  x={tx}
+                  y={ty}
+                  width={tipW}
+                  height={tipH}
+                  rx="8"
+                  fill="#0F172A"
+                  opacity="0.96"
+                />
+                <text x={tx + 10} y={ty + 17} fill="#93C5FD" fontSize="10" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+                  {pt.label}
+                </text>
+                <text x={tx + 10} y={ty + 33} fill="#FFFFFF" fontSize="11.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                  {formatFCFA(pt.value)}
+                </text>
+                <text
+                  x={tx + 10}
+                  y={ty + 46}
+                  fill={pt.confirmedDelta >= 0 ? '#6EE7B7' : '#FDA4AF'}
+                  fontSize="9.5"
+                  fontWeight="600"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  Flux jour : {pt.confirmedDelta >= 0 ? '+' : ''}
+                  {formatFCFA(pt.confirmedDelta)}
+                </text>
+              </g>
+            );
+          })()}
         </svg>
       </div>
     </div>

@@ -168,11 +168,21 @@
 .kora-card-lift {
   transition:
     transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .kora-card-lift:hover {
   transform: translate3d(0, -3px, 0);
+  box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.14);
+}
+
+img {
+  image-rendering: -webkit-optimize-contrast;
+}
+
+canvas {
+  image-rendering: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -6,12 +6,16 @@ import {
   ArrowUpRight,
   BarChart3,
   CandlestickChart,
+  Check,
+  Download,
   Info,
+  Layers,
   Maximize2,
   Minimize2,
   RefreshCw,
   RotateCcw,
   Search,
+  Share2,
   TrendingUp,
   ZoomIn,
   ZoomOut,
@@ -33,7 +37,7 @@ import {
 import { MarketQuote } from '../../types/kora';
 
 type RenderQuality = '4hd' | '4k';
-type ChartStyle = 'candles' | 'line' | 'area';
+type ChartStyle = 'candles' | 'heikin_ashi' | 'line' | 'area';
 
 interface LiveMarketSectionProps {
   initialSymbol?: string;
@@ -109,6 +113,10 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
   const [refreshing, setRefreshing] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [bannerFailed, setBannerFailed] = useState(false);
+  const [panOffset, setPanOffset] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef<{ x: number; startPan: number } | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
 
   const [tableCategory, setTableCategory] = useState<'all' | MarketQuote['category']>('all');
   const [tableSearch, setTableSearch] = useState('');
@@ -238,13 +246,35 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
   const fullBoll = useMemo(() => computeBollinger(closes, 20, 2), [closes]);
   const fullRsi = useMemo(() => computeRSI(closes, 14), [closes]);
 
-  const sliceStart = Math.max(0, allCandles.length - Math.min(visibleCount, allCandles.length));
-  const candles = useMemo(() => allCandles.slice(sliceStart), [allCandles, sliceStart]);
-  const sma7 = useMemo(() => fullSma7.slice(sliceStart), [fullSma7, sliceStart]);
-  const sma25 = useMemo(() => fullSma25.slice(sliceStart), [fullSma25, sliceStart]);
-  const ema12 = useMemo(() => fullEma12.slice(sliceStart), [fullEma12, sliceStart]);
-  const boll = useMemo(() => fullBoll.slice(sliceStart), [fullBoll, sliceStart]);
-  const rsi = useMemo(() => fullRsi.slice(sliceStart), [fullRsi, sliceStart]);
+  const maxPan = Math.max(0, allCandles.length - Math.min(visibleCount, allCandles.length));
+  const safePan = Math.min(panOffset, maxPan);
+  const sliceEnd = Math.max(Math.min(visibleCount, allCandles.length), allCandles.length - safePan);
+  const sliceStart = Math.max(0, sliceEnd - Math.min(visibleCount, allCandles.length));
+
+  const candles = useMemo(() => allCandles.slice(sliceStart, sliceEnd), [allCandles, sliceStart, sliceEnd]);
+  const heikinCandles = useMemo(() => {
+    const out: typeof candles = [];
+    for (let i = 0; i < candles.length; i += 1) {
+      const c = candles[i];
+      const haClose = (c.open + c.high + c.low + c.close) / 4;
+      const haOpen = i === 0 ? (c.open + c.close) / 2 : (out[i - 1].open + out[i - 1].close) / 2;
+      out.push({
+        ...c,
+        open: haOpen,
+        close: haClose,
+        high: Math.max(c.high, haOpen, haClose),
+        low: Math.min(c.low, haOpen, haClose),
+      });
+    }
+    return out;
+  }, [candles]);
+
+  const renderCandles = chartStyle === 'heikin_ashi' ? heikinCandles : candles;
+  const sma7 = useMemo(() => fullSma7.slice(sliceStart, sliceEnd), [fullSma7, sliceStart, sliceEnd]);
+  const sma25 = useMemo(() => fullSma25.slice(sliceStart, sliceEnd), [fullSma25, sliceStart, sliceEnd]);
+  const ema12 = useMemo(() => fullEma12.slice(sliceStart, sliceEnd), [fullEma12, sliceStart, sliceEnd]);
+  const boll = useMemo(() => fullBoll.slice(sliceStart, sliceEnd), [fullBoll, sliceStart, sliceEnd]);
+  const rsi = useMemo(() => fullRsi.slice(sliceStart, sliceEnd), [fullRsi, sliceStart, sliceEnd]);
   const sentiment = useMemo(() => computeSentiment(allCandles), [allCandles]);
   const latestRsi = useMemo(() => {
     for (let i = fullRsi.length - 1; i >= 0; i -= 1) {
@@ -253,6 +283,18 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
     return null;
   }, [fullRsi]);
 
+  const periodStats = useMemo(() => {
+    if (candles.length === 0) return null;
+    const firstOpen = candles[0].open;
+    const lastClose = candles[candles.length - 1].close;
+    const high = Math.max(...candles.map((c) => c.high));
+    const low = Math.min(...candles.map((c) => c.low));
+    const avg = candles.reduce((s, c) => s + c.close, 0) / candles.length;
+    const pct = firstOpen > 0 ? ((lastClose - firstOpen) / firstOpen) * 100 : 0;
+    const rangePct = low > 0 ? ((high - low) / low) * 100 : 0;
+    return { high, low, avg, pct, rangePct };
+  }, [candles]);
+
   const activeCandle = useMemo(() => {
     if (candles.length === 0) return null;
     if (hoverIndex !== null && hoverIndex >= 0 && hoverIndex < candles.length) {
@@ -260,6 +302,10 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
     }
     return candles[candles.length - 1];
   }, [candles, hoverIndex]);
+
+  useEffect(() => {
+    setPanOffset(0);
+  }, [selectedSymbol, selectedRange]);
 
   const layout = useMemo(() => {
     const padLeft = 16;
@@ -445,10 +491,10 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
       if (dash) ctx.setLineDash([]);
     };
 
-    // Main Series by ChartStyle
-    if (chartStyle === 'candles') {
-      for (let i = 0; i < candles.length; i += 1) {
-        const c = candles[i];
+    // Main Series by ChartStyle (Candles, Heikin-Ashi, Line, Area)
+    if (chartStyle === 'candles' || chartStyle === 'heikin_ashi') {
+      for (let i = 0; i < renderCandles.length; i += 1) {
+        const c = renderCandles[i];
         const bull = c.close >= c.open;
         const color = bull ? '#059669' : '#E11D48';
         const wickColor = bull ? '#047857' : '#BE123C';
@@ -596,14 +642,50 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
       lastY
     );
 
-    // Interactive Crosshair (crisp dark slate)
+    // Period High / Low callout pins
+    if (candles.length >= 4) {
+      let hiIdx = 0;
+      let loIdx = 0;
+      for (let i = 1; i < candles.length; i += 1) {
+        if (candles[i].high > candles[hiIdx].high) hiIdx = i;
+        if (candles[i].low < candles[loIdx].low) loIdx = i;
+      }
+      const drawPin = (idx: number, priceVal: number, isHigh: boolean) => {
+        const px = padLeft + idx * step + step / 2;
+        const py = yForPrice(priceVal);
+        const dec = priceVal < 5 ? 4 : priceVal >= 10000 ? 0 : 2;
+        const label = `${isHigh ? 'Haut' : 'Bas'} ${priceVal.toLocaleString('fr-FR', {
+          minimumFractionDigits: dec,
+          maximumFractionDigits: dec,
+        })}`;
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(label).width;
+        const bx = Math.max(padLeft + 4, Math.min(padLeft + plotW - tw - 12, px - tw / 2 - 4));
+        const by = isHigh ? Math.max(6, py - 21) : Math.min(padTop + priceH - 17, py + 7);
+        ctx.fillStyle = isHigh ? 'rgba(5, 150, 105, 0.12)' : 'rgba(225, 29, 72, 0.12)';
+        ctx.strokeStyle = isHigh ? 'rgba(5, 150, 105, 0.45)' : 'rgba(225, 29, 72, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw + 10, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isHigh ? '#047857' : '#BE123C';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + 5, by + 8);
+      };
+      drawPin(hiIdx, candles[hiIdx].high, true);
+      if (loIdx !== hiIdx) drawPin(loIdx, candles[loIdx].low, false);
+    }
+
+    // Interactive Crosshair + Dynamic Axis Highlight Badges + Floating OHLC Card
     if (hoverIndex !== null && hoverIndex >= 0 && hoverIndex < candles.length) {
       const c = candles[hoverIndex];
       const cx = Math.round(padLeft + hoverIndex * step + step / 2) + 0.5;
       const cy = Math.round(yForPrice(c.close)) + 0.5;
 
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.48)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx, padTop);
@@ -620,9 +702,96 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      // Right price axis badge
+      const cDec = c.close < 5 ? 4 : c.close >= 10000 ? 0 : 2;
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(padLeft + plotW + 2, cy - 10, 88, 20);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        c.close.toLocaleString('fr-FR', { minimumFractionDigits: cDec, maximumFractionDigits: cDec }),
+        padLeft + plotW + 8,
+        cy
+      );
+
+      // Bottom time axis badge
+      const dt = new Date(c.time);
+      const timeStr =
+        selectedRange === '15m' || selectedRange === '1d'
+          ? dt.toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+          : dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      const ttw = ctx.measureText(timeStr).width;
+      const tbx = Math.max(padLeft, Math.min(padLeft + plotW - ttw - 14, cx - ttw / 2 - 7));
+      ctx.fillStyle = '#1E40AF';
+      ctx.beginPath();
+      ctx.roundRect(tbx, height - 26, ttw + 14, 19, 4);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(timeStr, tbx + 7, height - 16.5);
+
+      // Floating OHLC + Indicator Card (auto-flips left/right)
+      const cardW = 166;
+      const hasSma = (showSma7 && sma7[hoverIndex] !== null) || (showRsi && rsi[hoverIndex] !== null);
+      const cardH = hasSma ? 114 : 96;
+      const cardX = cx + 16 + cardW > padLeft + plotW ? Math.max(padLeft + 8, cx - cardW - 16) : cx + 16;
+      const cardY = Math.max(padTop + 8, Math.min(padTop + priceH - cardH - 8, cy - cardH / 2));
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cardX, cardY, cardW, cardH, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const fmtVal = (v: number) =>
+        v.toLocaleString('fr-FR', { minimumFractionDigits: cDec, maximumFractionDigits: cDec });
+      const chgPct = c.open > 0 ? ((c.close - c.open) / c.open) * 100 : 0;
+      const rows: Array<[string, string, string]> = [
+        ['Ouv.', fmtVal(c.open), '#0F172A'],
+        ['Haut', fmtVal(c.high), '#047857'],
+        ['Bas', fmtVal(c.low), '#BE123C'],
+        ['Clôt.', `${fmtVal(c.close)} (${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%)`, chgPct >= 0 ? '#047857' : '#BE123C'],
+        ['Vol.', formatVolume(c.volume), '#1E40AF'],
+      ];
+      if (showRsi && rsi[hoverIndex] !== null) {
+        rows.push(['RSI14', (rsi[hoverIndex] as number).toFixed(1), '#7C3AED']);
+      } else if (showSma7 && sma7[hoverIndex] !== null) {
+        rows.push(['MM7', fmtVal(sma7[hoverIndex] as number), '#0284C7']);
+      }
+
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#475569';
+      ctx.textAlign = 'left';
+      ctx.fillText(timeStr, cardX + 10, cardY + 8);
+      let ry = cardY + 24;
+      for (const [label, val, col] of rows) {
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#64748B';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, cardX + 10, ry);
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = col;
+        ctx.textAlign = 'right';
+        ctx.fillText(val, cardX + cardW - 10, ry);
+        ry += 14;
+      }
     }
   }, [
     candles,
+    renderCandles,
     sma7,
     sma25,
     ema12,
@@ -642,8 +811,128 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
     selectedRange,
   ]);
 
+  const showExportToast = useCallback((msg: string) => {
+    setExportFeedback(msg);
+    window.setTimeout(() => {
+      setExportFeedback((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  }, []);
+
+  const handleExportPng = useCallback(() => {
+    const srcCanvas = canvasRef.current;
+    if (!srcCanvas || !candlesData) return;
+    const out = document.createElement('canvas');
+    const bannerH = 54;
+    out.width = srcCanvas.width;
+    out.height = srcCanvas.height + bannerH * 2;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = '#1E40AF';
+    ctx.fillRect(0, 0, out.width, 6);
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `800 ${Math.round(out.width * 0.015)}px sans-serif`;
+    ctx.fillText(
+      `KoraCapital · ${candlesData.name} (${candlesData.symbol}) · ${formatPrice(candlesData.price, candlesData.currency)} (${candlesData.changePercent >= 0 ? '+' : ''}${candlesData.changePercent.toFixed(2)}%)`,
+      28,
+      58
+    );
+    ctx.fillStyle = '#64748B';
+    ctx.font = `500 ${Math.round(out.width * 0.01)}px monospace`;
+    ctx.fillText(
+      `Unité: ${selectedRange.toUpperCase()} · ${new Date().toLocaleString('fr-FR')} · Source: Yahoo Finance`,
+      28,
+      90
+    );
+    ctx.drawImage(srcCanvas, 0, bannerH * 2);
+    const link = document.createElement('a');
+    link.download = `koracapital-${candlesData.symbol.replace(/[^a-zA-Z0-9_-]/g, '_')}-${selectedRange}.png`;
+    link.href = out.toDataURL('image/png', 1.0);
+    link.click();
+    showExportToast('Image 4K téléchargée');
+  }, [candlesData, selectedRange, showExportToast]);
+
+  const handleExportCsv = useCallback(() => {
+    if (!candlesData || allCandles.length === 0) return;
+    const safeCell = (v: string | number) => {
+      const s = String(v);
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${neutralized.replaceAll('"', '""')}"`;
+    };
+    const header = ['Date', 'Ouverture', 'Haut', 'Bas', 'Cloture', 'Volume'].join(',');
+    const lines = allCandles.map((c) =>
+      [
+        safeCell(new Date(c.time).toISOString()),
+        safeCell(c.open),
+        safeCell(c.high),
+        safeCell(c.low),
+        safeCell(c.close),
+        safeCell(c.volume),
+      ].join(',')
+    );
+    const blob = new Blob([`\uFEFF${header}\n${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `koracapital-${candlesData.symbol.replace(/[^a-zA-Z0-9_-]/g, '_')}-${selectedRange}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showExportToast('Données CSV exportées');
+  }, [allCandles, candlesData, selectedRange, showExportToast]);
+
+  const handleShareSnapshot = useCallback(async () => {
+    if (!candlesData) return;
+    const text = `KoraCapital · ${candlesData.name} (${candlesData.symbol}) : ${formatPrice(candlesData.price, candlesData.currency)} (${candlesData.changePercent >= 0 ? '+' : ''}${candlesData.changePercent.toFixed(2)} %) sur ${selectedRange.toUpperCase()}.`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: `Cours ${candlesData.name}`, text, url: window.location.href });
+        showExportToast('Partage envoyé');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(`${text} ${window.location.href}`);
+        showExportToast('Résumé copié');
+      }
+    } catch {
+      // User dismissed native share dialog
+    }
+  }, [candlesData, selectedRange, showExportToast]);
+
+  // Keyboard shortcuts when fullscreen or hovering terminal
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === '+' || e.key === '=') {
+        setVisibleCount((p) => Math.max(24, p - 20));
+      } else if (e.key === '-') {
+        setVisibleCount((p) => Math.min(allCandles.length || 180, p + 20));
+      } else if (e.key.toLowerCase() === 'r') {
+        setVisibleCount(96);
+        setPanOffset(0);
+      } else if (e.key.toLowerCase() === 'e') {
+        handleExportPng();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen, allCandles.length, handleExportPng]);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (allCandles.length <= visibleCount) return;
+    setIsDragging(true);
+    dragStartRef.current = { x: e.clientX, startPan: safePan };
+  };
+
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (candles.length === 0) return;
+    if (isDragging && dragStartRef.current) {
+      const dx = e.clientX - dragStartRef.current.x;
+      const barsPerPx = candles.length / Math.max(layout.plotW, 1);
+      const nextPan = Math.round(dragStartRef.current.startPan + dx * barsPerPx);
+      setPanOffset(Math.max(0, Math.min(maxPan, nextPan)));
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const { padLeft, plotW } = layout;
@@ -656,6 +945,11 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
       Math.max(0, Math.floor(((x - padLeft) / plotW) * candles.length))
     );
     setHoverIndex(idx);
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+    dragStartRef.current = null;
   };
 
   const handleWheelZoom = (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -770,11 +1064,12 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
             ))}
           </div>
 
-          {/* Chart Style */}
+          {/* Chart Style including Heikin-Ashi */}
           <div className="flex items-center gap-1 p-1 bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl">
             {(
               [
                 { id: 'candles', label: 'Bougies', icon: <CandlestickChart className="w-3.5 h-3.5" /> },
+                { id: 'heikin_ashi', label: 'Heikin', icon: <Layers className="w-3.5 h-3.5" /> },
                 { id: 'line', label: 'Ligne', icon: <Activity className="w-3.5 h-3.5" /> },
                 { id: 'area', label: 'Aire', icon: <BarChart3 className="w-3.5 h-3.5" /> },
               ] as const
@@ -783,7 +1078,7 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
                 key={s.id}
                 type="button"
                 onClick={() => setChartStyle(s.id)}
-                title={s.label}
+                title={s.id === 'heikin_ashi' ? 'Heikin-Ashi (tendance lissée)' : s.label}
                 className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   chartStyle === s.id
                     ? 'bg-[#1E40AF] text-white'
@@ -931,15 +1226,94 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setVisibleCount(96)}
-            title="Réinitialiser le zoom"
-            aria-label="Réinitialiser le zoom"
+            onClick={() => {
+              setVisibleCount(96);
+              setPanOffset(0);
+            }}
+            title="Réinitialiser zoom & vue"
+            aria-label="Réinitialiser zoom et vue"
             className="p-1.5 rounded-lg text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
+          <span className="w-px h-4 bg-[#E2E8F0] mx-0.5" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={handleExportPng}
+            disabled={candles.length === 0}
+            title="Exporter l'image PNG 4K"
+            aria-label="Exporter image PNG 4K"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-[#1E40AF] hover:bg-[#EFF6FF] cursor-pointer disabled:opacity-40 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">PNG 4K</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={allCandles.length === 0}
+            title="Exporter les bougies en CSV"
+            aria-label="Exporter bougies CSV"
+            className="px-2 py-1.5 rounded-lg text-[11px] font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer disabled:opacity-40 whitespace-nowrap"
+          >
+            CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleShareSnapshot()}
+            disabled={!candlesData}
+            title="Partager la cotation"
+            aria-label="Partager la cotation"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer disabled:opacity-40 whitespace-nowrap"
+          >
+            {exportFeedback ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Share2 className="w-3.5 h-3.5" />}
+            {exportFeedback && <span className="text-emerald-700 hidden md:inline">{exportFeedback}</span>}
+          </button>
         </div>
       </div>
+
+      {/* Period Quantitative Summary Strip (real values computed from loaded bars) */}
+      {periodStats && candlesData && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-[#475569]">Variation vue</span>
+            <span className={`font-mono font-bold tabular-nums ${periodStats.pct >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+              {periodStats.pct >= 0 ? '+' : ''}
+              {periodStats.pct.toFixed(2)} %
+            </span>
+          </div>
+          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-[#475569]">Amplitude</span>
+            <span className="font-mono font-bold tabular-nums text-[#0F172A]">
+              {periodStats.rangePct.toFixed(2)} %
+            </span>
+          </div>
+          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-[#475569]">Moyenne</span>
+            <span className="font-mono font-bold tabular-nums text-[#0F172A]">
+              {formatPrice(periodStats.avg, candlesData.currency)}
+            </span>
+          </div>
+          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-[#475569]">RSI(14)</span>
+            <span
+              className={`font-mono font-bold tabular-nums ${
+                latestRsi === null
+                  ? 'text-[#64748B]'
+                  : latestRsi >= 70
+                  ? 'text-rose-700'
+                  : latestRsi <= 30
+                  ? 'text-emerald-700'
+                  : 'text-violet-700'
+              }`}
+            >
+              {latestRsi === null
+                ? '—'
+                : `${latestRsi.toFixed(1)} · ${latestRsi >= 70 ? 'Surachat' : latestRsi <= 30 ? 'Survente' : 'Neutre'}`}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Fallback / Last-Session Notice (so 1J never looks broken when market is closed) */}
       {(candlesData?.fallbackUsed || candlesData?.isStale) && (
@@ -1025,18 +1399,27 @@ export const LiveMarketSection: React.FC<LiveMarketSectionProps> = ({
         ) : (
           <canvas
             ref={canvasRef}
+            onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
-            onMouseLeave={() => setHoverIndex(null)}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={() => {
+              handleMouseUp();
+              setHoverIndex(null);
+            }}
+            onDoubleClick={() => {
+              setVisibleCount(96);
+              setPanOffset(0);
+            }}
             onWheel={handleWheelZoom}
-            className="block w-full cursor-crosshair"
+            className={`block w-full select-none ${isDragging ? 'cursor-grabbing' : 'cursor-crosshair'}`}
           />
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569]">
         <span>{quotesSource || candlesData?.source || 'Source boursière en direct'}</span>
         <span>
-          Cours indicatifs réels · Molette pour zoomer · {allCandles.length} bougies chargées
+          Glisser pour parcourir · Molette pour zoomer · Double-clic pour recentrer · {allCandles.length} bougies chargées
         </span>
       </div>
     </div>
